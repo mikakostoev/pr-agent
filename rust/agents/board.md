@@ -80,8 +80,8 @@ build over ~2 minutes: stop, move on, report what you could not verify.
 ## Base and stacking
 
 ```bash
-git fetch origin
-git merge origin/rust/integration
+git fetch fork
+git merge fork/rust/integration
 ```
 
 Open the PR as a **draft**; when the base already contains other agents' work the body says

@@ -15,7 +15,7 @@ $COORD_ROOT/coord claim a5-git provider-trait
 
 Branch: `feature/rust-git`. You own exactly `rust/crates/pragent-git/**`. Nothing else.
 
-Start by merging the base: `git fetch origin && git merge origin/rust/integration`.
+Start by merging the base: `git fetch fork && git merge fork/rust/integration`.
 
 ## What exists
 

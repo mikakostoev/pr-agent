@@ -15,7 +15,7 @@ $COORD_ROOT/coord claim a4-llm llm-request
 
 Branch: `feature/rust-llm`. You own exactly `rust/crates/pragent-llm/**`. Nothing else.
 
-Start by merging the base: `git fetch origin && git merge origin/rust/integration`.
+Start by merging the base: `git fetch fork && git merge fork/rust/integration`.
 
 ## What exists
 

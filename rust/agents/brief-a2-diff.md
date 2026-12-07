@@ -15,7 +15,7 @@ $COORD_ROOT/coord claim a2-diff diff-codec
 
 Branch: `feature/rust-diff`. You own exactly `rust/crates/pragent-diff/**`. Nothing else.
 
-Start by merging the base: `git fetch origin && git merge origin/rust/integration`.
+Start by merging the base: `git fetch fork && git merge fork/rust/integration`.
 
 ## What exists
 

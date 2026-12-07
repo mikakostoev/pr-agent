@@ -17,7 +17,7 @@ $COORD_ROOT/coord claim a3-prompt yaml-repair
 
 Branch: `feature/rust-prompt`. You own exactly `rust/crates/pragent-prompt/**`. Nothing else.
 
-Start by merging the base: `git fetch origin && git merge origin/rust/integration`.
+Start by merging the base: `git fetch fork && git merge fork/rust/integration`.
 
 ## What exists
 

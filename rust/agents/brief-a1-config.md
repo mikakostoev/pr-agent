@@ -17,7 +17,7 @@ Branch: `feature/rust-config`. You own exactly `rust/crates/pragent-config/**` a
 `rust/crates/pragent-telemetry/**`. Nothing else — no root `Cargo.toml`, no `pragent-core`, no
 peer crate, no `scripts/parity`.
 
-Start by merging the base so the tree builds: `git fetch origin && git merge origin/rust/integration`.
+Start by merging the base so the tree builds: `git fetch fork && git merge fork/rust/integration`.
 
 ## What exists
 
