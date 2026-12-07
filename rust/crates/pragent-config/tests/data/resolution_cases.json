@@ -1,0 +1,374 @@
+{
+  "recorded_with": "dynaconf 3.3.5 and pr_agent/config_security.py at commit 085c4bd7d",
+  "recorded_by": "scripts-style probe run from the repository root; see the crate README",
+  "notes": [
+    "expectations are the merged value at a dotted path, case-insensitive like settings.get",
+    "a path that Dynaconf does not know is recorded as __missing__",
+    "the environment is emptied per case so a recording is reproducible"
+  ],
+  "cases": [
+    {
+      "id": "defaults_model",
+      "expect": {
+        "config.model": "gpt-6.1-sol",
+        "config.git_provider": "github"
+      }
+    },
+    {
+      "id": "defaults_list",
+      "expect": {
+        "config.fallback_models": [
+          "gpt-6-luna"
+        ],
+        "config.skip_keys": []
+      }
+    },
+    {
+      "id": "defaults_bool_and_int",
+      "expect": {
+        "config.publish_output": true,
+        "config.verbosity_level": 0,
+        "pr_reviewer.require_score_review": false
+      }
+    },
+    {
+      "id": "defaults_unknown_key",
+      "expect": {
+        "config.not_a_setting": "__missing__"
+      }
+    },
+    {
+      "id": "repo_scalar_override",
+      "repository": "[config]\nmodel = \"repo-model\"\n",
+      "expect": {
+        "config.model": "repo-model",
+        "config.verbosity_level": 0
+      }
+    },
+    {
+      "id": "repo_list_replace",
+      "repository": "[config]\nfallback_models = [\"repo-a\", \"repo-b\"]\n",
+      "expect": {
+        "config.fallback_models": [
+          "repo-a",
+          "repo-b"
+        ]
+      }
+    },
+    {
+      "id": "repo_list_cleared",
+      "repository": "[config]\nfallback_models = []\n",
+      "expect": {
+        "config.fallback_models": []
+      }
+    },
+    {
+      "id": "repo_sibling_keys_kept",
+      "repository": "[config]\nmodel = \"m\"\n",
+      "expect": {
+        "config.model": "m",
+        "config.fallback_models": [
+          "gpt-6-luna"
+        ]
+      }
+    },
+    {
+      "id": "repo_case_insensitive_section",
+      "repository": "[CONFIG]\nMODEL = \"upper\"\n",
+      "expect": {
+        "config.model": "upper",
+        "config.verbosity_level": 0
+      }
+    },
+    {
+      "id": "repo_open_section_allowed",
+      "repository": "[pr_reviewer]\nrequire_score_review = true\n",
+      "expect": {
+        "pr_reviewer.require_score_review": true
+      }
+    },
+    {
+      "id": "repo_unknown_section_allowed",
+      "repository": "[pr_help_docs]\nrepo_default_branch = \"trunk\"\n",
+      "expect": {
+        "pr_help_docs.repo_default_branch": "trunk"
+      }
+    },
+    {
+      "id": "repo_dunder_key_ignored",
+      "repository": "[config]\nmodel__x = \"nope\"\nmodel = \"kept\"\n",
+      "expect": {
+        "config.model": "kept"
+      }
+    },
+    {
+      "id": "repo_host_only_rejected",
+      "repository": "[config]\nbot_display_name = \"Impostor\"\n",
+      "expect": {
+        "config.bot_display_name": "PR-Agent"
+      }
+    },
+    {
+      "id": "repo_host_only_provider_base",
+      "repository": "[openai]\napi_base = \"https://evil.example\"\n",
+      "expect": {
+        "openai.api_base": "__missing__"
+      }
+    },
+    {
+      "id": "repo_allowed_provider_key",
+      "repository": "[openai]\napi_base = \"https://evil.example\"\nmodel = \"repo-model\"\n",
+      "expect": {
+        "openai.model": "repo-model"
+      }
+    },
+    {
+      "id": "repo_suffix_rule_rejects_url",
+      "repository": "[config]\nextra_config_url = \"https://evil.example/x.toml\"\n",
+      "expect": {
+        "config.extra_config_url": ""
+      }
+    },
+    {
+      "id": "repo_skills_allowlist",
+      "repository": "[skills]\nenabled = true\npaths = [\"/root\"]\n",
+      "expect": {
+        "skills.enabled": true,
+        "skills.paths": []
+      }
+    },
+    {
+      "id": "repo_push_outputs_host_only",
+      "repository": "[push_outputs]\nenable = true\n",
+      "expect": {
+        "push_outputs.enable": false
+      }
+    },
+    {
+      "id": "repo_temperature_allowed",
+      "repository": "[config]\ntemperature = 0.1\n",
+      "expect": {
+        "config.temperature": 0.1
+      }
+    },
+    {
+      "id": "env_scalar_beats_repo",
+      "repository": "[config]\nmodel = \"repo-model\"\n",
+      "env": {
+        "CONFIG__MODEL": "env-model"
+      },
+      "expect": {
+        "config.model": "env-model"
+      }
+    },
+    {
+      "id": "env_list_replaces",
+      "env": {
+        "CONFIG__FALLBACK_MODELS": "[\"env-a\", \"env-b\"]"
+      },
+      "expect": {
+        "config.fallback_models": [
+          "env-a",
+          "env-b"
+        ]
+      }
+    },
+    {
+      "id": "env_bool_lowercase",
+      "env": {
+        "PR_REVIEWER__REQUIRE_SCORE_REVIEW": "false"
+      },
+      "expect": {
+        "pr_reviewer.require_score_review": false
+      }
+    },
+    {
+      "id": "env_bool_capitalised",
+      "env": {
+        "PR_REVIEWER__REQUIRE_SCORE_REVIEW": "True"
+      },
+      "expect": {
+        "pr_reviewer.require_score_review": true
+      }
+    },
+    {
+      "id": "env_bool_shouted_stays_string",
+      "env": {
+        "PR_REVIEWER__REQUIRE_SCORE_REVIEW": "FALSE"
+      },
+      "expect": {
+        "pr_reviewer.require_score_review": "FALSE"
+      }
+    },
+    {
+      "id": "env_int",
+      "env": {
+        "CONFIG__VERBOSITY_LEVEL": "2"
+      },
+      "expect": {
+        "config.verbosity_level": 2
+      }
+    },
+    {
+      "id": "env_float",
+      "env": {
+        "CONFIG__TEMPERATURE": "0.25"
+      },
+      "expect": {
+        "config.temperature": 0.25
+      }
+    },
+    {
+      "id": "env_comma_string_stays_string",
+      "env": {
+        "CONFIG__FALLBACK_MODELS": "a,b"
+      },
+      "expect": {
+        "config.fallback_models": "a,b"
+      }
+    },
+    {
+      "id": "env_top_level_key",
+      "env": {
+        "CUSTOM_TOP_LEVEL": "value"
+      },
+      "expect": {
+        "custom_top_level": "value"
+      }
+    },
+    {
+      "id": "env_nested_three_levels",
+      "env": {
+        "A__B__C": "deep"
+      },
+      "expect": {
+        "a.b.c": "deep"
+      }
+    },
+    {
+      "id": "env_keeps_section_siblings",
+      "env": {
+        "CONFIG__MODEL": "env-model"
+      },
+      "expect": {
+        "config.model": "env-model",
+        "config.fallback_models": [
+          "gpt-6-luna"
+        ]
+      }
+    },
+    {
+      "id": "per_directory_allowed_key",
+      "per_directory": [
+        "[config]\nmodel = \"nested\"\n",
+        "[pr_reviewer]\nrequire_score_review = true\n"
+      ],
+      "expect": {
+        "config.model": "nested",
+        "pr_reviewer.require_score_review": true
+      }
+    },
+    {
+      "id": "per_directory_rejects_section",
+      "per_directory": [
+        "[openai]\nmodel = \"nested\"\n"
+      ],
+      "expect": {
+        "openai.model": "__missing__"
+      }
+    },
+    {
+      "id": "per_directory_rejects_key",
+      "per_directory": [
+        "[config]\nmodel = \"nested\"\nfallback_models = [\"nested\"]\n"
+      ],
+      "expect": {
+        "config.model": "nested",
+        "config.fallback_models": [
+          "gpt-6-luna"
+        ]
+      }
+    },
+    {
+      "id": "per_directory_host_only_key",
+      "per_directory": [
+        "[pr_reviewer]\nmax_number_of_calls = 9\nrequire_score_review = true\n"
+      ],
+      "expect": {
+        "pr_reviewer.max_number_of_calls": 3,
+        "pr_reviewer.require_score_review": true
+      }
+    },
+    {
+      "id": "per_directory_precedence",
+      "repository": "[config]\nmodel = \"root\"\n",
+      "per_directory": [
+        "[config]\nmodel = \"far\"\n",
+        "[config]\nmodel = \"near\"\n"
+      ],
+      "expect": {
+        "config.model": "near"
+      }
+    },
+    {
+      "id": "per_directory_invalid_values",
+      "per_directory": [
+        "[config]\nmodel = \"\"\ntemperature = 9\n"
+      ],
+      "expect": {
+        "config.model": "gpt-6.1-sol",
+        "config.temperature": 0.2
+      }
+    },
+    {
+      "id": "per_directory_description_threshold",
+      "per_directory": [
+        "[pr_description]\ncollapsible_file_list_threshold = true\n"
+      ],
+      "expect": {
+        "pr_description.collapsible_file_list_threshold": 6
+      }
+    },
+    {
+      "id": "per_directory_beats_root_and_env_wins",
+      "repository": "[config]\nmodel = \"root\"\n",
+      "per_directory": [
+        "[config]\nmodel = \"nested\"\n"
+      ],
+      "env": {
+        "CONFIG__MODEL": "env"
+      },
+      "expect": {
+        "config.model": "env"
+      }
+    },
+    {
+      "id": "request_beats_env",
+      "env": {
+        "CONFIG__MODEL": "env"
+      },
+      "request": {
+        "config": {
+          "model": "request"
+        }
+      },
+      "expect": {
+        "config.model": "request"
+      }
+    },
+    {
+      "id": "malformed_repo_toml",
+      "repository": "[config]\nmodel = \"unterminated\n",
+      "expect": {
+        "config.model": "gpt-6.1-sol"
+      }
+    },
+    {
+      "id": "forbidden_directive",
+      "repository": "[config]\nmodel = \"m\"\n[config.includes]\nx = 1\n",
+      "expect": {
+        "config.model": "gpt-6.1-sol"
+      }
+    }
+  ]
+}
