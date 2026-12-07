@@ -1,0 +1,36 @@
+[package]
+name = "pragent-prompt"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+description = "Jinja rendering, token counting/budgeting and model-output repair for the Rust PR-Agent."
+
+[dependencies]
+# Jinja2-compatible rendering. Pinned here because it is the first crate to need it; see
+# `render` for the environment settings that reproduce Jinja2's whitespace and StrictUndefined.
+minijinja = { version = "2", features = ["loader", "json"] }
+# Same encodings as Python `tiktoken`; the BPE files are compiled in, so counting never downloads.
+tiktoken-rs = "0.9"
+# Pure-Rust YAML 1.2 core parser. `serde_yaml` is deprecated, `yaml-rust2` is maintained and
+# linear-time, and the scalar resolution that differs from PyYAML lives in `yaml` where it is
+# visible and testable.
+yaml-rust2 = "0.13"
+pragent-core = { path = "../pragent-core" }
+serde = { workspace = true, features = ["derive"] }
+# `preserve_order` keeps JSON objects in document order, matching Python dict order when a
+# template renders a mapping.
+serde_json = { workspace = true, features = ["preserve_order"] }
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+# Reading the packaged prompt templates in the rendering-parity test.
+toml = "0.9"
+sha2.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
+
+[lints]
+workspace = true
