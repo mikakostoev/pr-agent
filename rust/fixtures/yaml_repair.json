@@ -1,0 +1,205 @@
+{
+  "cases": [
+    {
+      "id": "plain_fenced",
+      "input": {
+        "kwargs": {},
+        "text": "```yaml\nkey: value\nlist:\n  - one\n  - two\n```"
+      },
+      "load_yaml": {
+        "ok": true,
+        "value": {
+          "key": "value",
+          "list": [
+            "one",
+            "two"
+          ]
+        }
+      },
+      "try_fix_yaml": {
+        "ok": true,
+        "value": {
+          "key": "value",
+          "list": [
+            "one",
+            "two"
+          ]
+        }
+      }
+    },
+    {
+      "id": "bare_yaml_label",
+      "input": {
+        "kwargs": {},
+        "text": "yaml\nkey: value\n"
+      },
+      "load_yaml": {
+        "ok": true,
+        "value": {
+          "key": "value"
+        }
+      },
+      "try_fix_yaml": {
+        "ok": true,
+        "value": null
+      }
+    },
+    {
+      "id": "unquoted_relevant_line",
+      "input": {
+        "kwargs": {},
+        "text": "review:\n  key_issue: |\n    relevant line: print('hi')\n    suggestion content: use logging\n"
+      },
+      "load_yaml": {
+        "ok": true,
+        "value": {
+          "review": {
+            "key_issue": "relevant line: print('hi')\nsuggestion content: use logging"
+          }
+        }
+      },
+      "try_fix_yaml": {
+        "ok": true,
+        "value": {
+          "review": {
+            "key_issue": "relevant line: |\n     print('hi')\nsuggestion content: |\n     use logging\n"
+          }
+        }
+      }
+    },
+    {
+      "id": "trailing_sign_off",
+      "input": {
+        "kwargs": {},
+        "text": "```yaml\na: 1\n```\n\nHope this helps! Let me know if you need anything else."
+      },
+      "load_yaml": {
+        "ok": true,
+        "value": {
+          "a": 1
+        }
+      },
+      "try_fix_yaml": {
+        "ok": true,
+        "value": null
+      }
+    },
+    {
+      "id": "control_chars",
+      "input": {
+        "kwargs": {},
+        "text": "key: value\u0000\u0001\nother: 2\n"
+      },
+      "load_yaml": {
+        "ok": true,
+        "value": {
+          "key": "value",
+          "other": 2
+        }
+      },
+      "try_fix_yaml": {
+        "ok": true,
+        "value": null
+      }
+    },
+    {
+      "id": "empty",
+      "input": {
+        "kwargs": {},
+        "text": "   \n\n  "
+      },
+      "load_yaml": {
+        "ok": true,
+        "value": {}
+      },
+      "try_fix_yaml": {
+        "ok": true,
+        "value": null
+      }
+    },
+    {
+      "id": "not_yaml",
+      "input": {
+        "kwargs": {},
+        "text": "this is not: [valid"
+      },
+      "load_yaml": {
+        "ok": true,
+        "value": {}
+      },
+      "try_fix_yaml": {
+        "ok": true,
+        "value": null
+      }
+    },
+    {
+      "id": "preserve_null",
+      "input": {
+        "kwargs": {
+          "preserve_null": true
+        },
+        "text": "key:\n"
+      },
+      "load_yaml": {
+        "ok": true,
+        "value": {
+          "key": null
+        }
+      },
+      "try_fix_yaml": {
+        "error": "TypeError",
+        "message": "try_fix_yaml() got an unexpected keyword argument 'preserve_null'",
+        "ok": false
+      }
+    },
+    {
+      "id": "top_level_list",
+      "input": {
+        "kwargs": {},
+        "text": "```yaml\n- one\n- two\n```"
+      },
+      "load_yaml": {
+        "ok": true,
+        "value": [
+          "one",
+          "two"
+        ]
+      },
+      "try_fix_yaml": {
+        "ok": true,
+        "value": [
+          "one",
+          "two"
+        ]
+      }
+    },
+    {
+      "id": "broken_then_repairable",
+      "input": {
+        "kwargs": {},
+        "text": "```yaml\nreview:\n  estimated_effort_to_review_[1-5]: 3\n  rating: |-\n    5\n```"
+      },
+      "load_yaml": {
+        "ok": true,
+        "value": {
+          "review": {
+            "estimated_effort_to_review_[1-5]": 3,
+            "rating": "5"
+          }
+        }
+      },
+      "try_fix_yaml": {
+        "ok": true,
+        "value": {
+          "review": {
+            "estimated_effort_to_review_[1-5]": 3,
+            "rating": "5"
+          }
+        }
+      }
+    }
+  ],
+  "generator": "scripts/parity/record.py",
+  "python_version": "3.12",
+  "topic": "yaml_repair"
+}

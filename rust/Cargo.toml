@@ -1,0 +1,79 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "xtask"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "MIT"
+repository = "https://github.com/the-pr-agent/pr-agent"
+authors = ["The PR Agent contributors"]
+publish = false
+
+# Pins are the source of truth for the whole workspace. A member crate opts in with
+# `<crate>.workspace = true` and may add features, but never a different version.
+# Verify a pin by building the crate that uses it; the integration owner re-runs
+# `cargo update -w` on the merged tree once per wave.
+[workspace.dependencies]
+anyhow = "1.0.105"
+async-trait = "0.1.92"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.157"
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", features = [
+  "rt-multi-thread",
+  "macros",
+  "sync",
+  "time",
+  "process",
+  "fs",
+  "net",
+  "signal",
+] }
+tokio-util = "0.7.20"
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
+clap = { version = "4.6.10", features = ["derive", "env"] }
+reqwest = "0.13.5"
+axum = "0.8.9"
+futures = "0.3.34"
+regex = "1.13.1"
+uuid = { version = "1.29.3", features = ["v4"] }
+chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
+url = "2.5.9"
+percent-encoding = "2.3.2"
+base64 = "0.22.1"
+sha2 = "0.10.9"
+hmac = "0.12.1"
+hex = "0.4.3"
+
+# Crates the later waves need. They are added by the crate that first uses them, with the
+# pin below, because a workspace dependency nothing depends on cannot be resolution-tested.
+#
+# pragent-config    toml = "0.9"                (Dynaconf-compatible loading)
+# pragent-prompt    minijinja = "2"             (Jinja2 + StrictUndefined parity)
+# pragent-prompt    tiktoken-rs = "0.9"         (same encodings as Python tiktoken)
+# pragent-prompt    serde_yaml = "0.9"          (review YAML repair parity)
+# pragent-git       git2 = "0.20"               (or gix, topic: clone-backend)
+# pragent-git       jsonwebtoken = "9"          (GitHub App / Bitbucket JWT)
+# pragent-server    tower-http = "0.6"          (body limit, trace)
+# pragent-server    wiremock = "0.6"            (dev-dependency, recorded provider cassettes)
+# pragent-llm       backoff = "0.4"             (tenacity-equivalent retries)
+# pragent-telemetry opentelemetry = "0.31"
+# pragent-telemetry opentelemetry-otlp = "0.31"
+# pragent-telemetry prometheus = "0.14"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unused_must_use = "deny"
+rust_2018_idioms = { level = "warn", priority = -1 }
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -2 }
+print_stdout = { level = "warn", priority = -1 }
+print_stderr = { level = "warn", priority = -1 }
+missing_errors_doc = "allow"
+must_use_candidate = "allow"
+module_name_repetitions = "allow"
+unwrap_used = "warn"
