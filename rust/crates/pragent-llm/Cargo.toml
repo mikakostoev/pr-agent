@@ -1,0 +1,44 @@
+[package]
+name = "pragent-llm"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+description = "Model backends, provider request shaping, retry and fallback policy for the Rust PR-Agent."
+
+[features]
+default = []
+# Amazon Bedrock over the Converse API, signed with SigV4.
+bedrock = ["dep:hmac", "dep:hex", "dep:chrono"]
+# Google Vertex AI over the REST predict endpoint, authenticated with an OAuth bearer token.
+# Vertex resolves an OAuth bearer token from settings; it needs no signing code of its own.
+vertex = []
+
+[dependencies]
+pragent-core = { path = "../pragent-core" }
+async-trait.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["rt", "time", "macros", "sync"] }
+# The workspace pin keeps `default-tls`, which is rustls in reqwest 0.13, so the crate has one TLS
+# stack and no native-tls.
+reqwest = { workspace = true, features = ["json", "stream"] }
+futures.workspace = true
+tracing.workspace = true
+regex.workspace = true
+uuid.workspace = true
+# Required, not feature-gated: the session-id digest has to match Python byte for byte.
+sha2.workspace = true
+hmac = { workspace = true, optional = true }
+hex = { workspace = true, optional = true }
+chrono = { workspace = true, optional = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time", "net", "io-util", "sync"] }
+wiremock = "0.6"
+
+[lints]
+workspace = true
