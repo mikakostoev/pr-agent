@@ -135,6 +135,19 @@ cargo build --release -p pragent-cli
 PYTHONPATH=. uv run pytest tests/unittest -q   # Python suite must stay at its baseline
 ```
 
+### macOS build environment (this machine)
+
+`PATH` puts Homebrew LLVM before the Apple toolchain, so `cc` resolves to the Homebrew clang and
+crates that compile C (for example `aws-lc-sys`, pulled in by `rustls`) fail with `stdlib.h file
+not found`. Run every gate that can reach such a crate with the Apple toolchain and the SDK:
+
+```bash
+SDKROOT=$(xcrun --show-sdk-path) CC=/usr/bin/clang cargo test -p <crate>
+```
+
+This is a machine fact, not a project decision: CI on Linux needs nothing extra. Add the prefix
+only when a build fails on `aws-lc-sys`, `ring` or another C dependency.
+
 No agent runs the full gate while peers are working. Any single build over roughly two minutes:
 stop, move on, and report what you could not verify. CI for the Rust job does not exist until
 the parent adds it, so nobody waits on checks.
