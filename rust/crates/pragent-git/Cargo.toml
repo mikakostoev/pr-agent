@@ -1,0 +1,39 @@
+[package]
+name = "pragent-git"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+description = "Git providers and publishing for the Rust PR-Agent (GitHub, plain-diff, local)."
+
+[features]
+# Remote clone over https/http needs libgit2's TLS backend. The M1 commands never clone, so the
+# feature stays off and `clone_repository` refuses the capability instead of pulling OpenSSL in.
+remote-clone = ["git2/https"]
+
+[dependencies]
+pragent-core = { path = "../pragent-core" }
+async-trait.workspace = true
+base64.workspace = true
+futures.workspace = true
+hex.workspace = true
+percent-encoding.workspace = true
+regex.workspace = true
+reqwest = { workspace = true, features = ["json"] }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio = { workspace = true, features = ["time"] }
+tracing.workspace = true
+url.workspace = true
+git2 = { version = "0.20", default-features = false }
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "fs"] }
+wiremock = "0.6"
+
+[lints]
+workspace = true
