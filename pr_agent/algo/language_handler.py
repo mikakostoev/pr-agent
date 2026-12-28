@@ -1,7 +1,7 @@
 # Language Selection, source: https://github.com/bigcode-project/bigcode-dataset/blob/main/language_selection/programming-languages-to-file-extensions.json  # noqa E501
 from collections.abc import Callable
 
-from pr_agent.algo.setting_utils import normalize_setting_list
+from pr_agent.algo.setting_utils import _as_bool_setting, normalize_setting_list
 from pr_agent.config_loader import get_settings
 
 AUTO_GENERATED_FILES_EXACT = frozenset({
@@ -27,7 +27,7 @@ def partition_files_by_language_filter(files):
     # Bad Extensions, source: https://github.com/EleutherAI/github-downloader/blob/345e7c4cbb9e0dc8a0615fd995a08bf9d73b3fe6/download_repo_text.py  # noqa: E501
     settings = get_settings()
     bad_extensions = normalize_setting_list(settings.bad_extensions.default)
-    if settings.config.use_extra_bad_extensions:
+    if _as_bool_setting(settings.config.use_extra_bad_extensions):
         bad_extensions.extend(normalize_setting_list(settings.bad_extensions.extra))
     excluded_extensions = {str(extension).lower() for extension in bad_extensions}
     valid_files = []
@@ -46,7 +46,7 @@ def is_valid_file(filename: str, bad_extensions=None) -> bool:
     if not bad_extensions:
         settings = get_settings()
         bad_extensions = normalize_setting_list(settings.bad_extensions.default)
-        if settings.config.use_extra_bad_extensions:
+        if _as_bool_setting(settings.config.use_extra_bad_extensions):
             bad_extensions.extend(normalize_setting_list(settings.bad_extensions.extra))
 
     excluded_extensions = {str(extension).lower() for extension in bad_extensions}

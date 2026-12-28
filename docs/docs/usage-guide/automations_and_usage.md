@@ -231,6 +231,17 @@ This means that when new code is pushed to the PR, PR-Agent will run the `descri
 
 The `push_trigger_pending_tasks_backlog` and `push_trigger_pending_tasks_ttl` settings apply to the GitHub App only; the GitLab, Gitea, and Bitbucket servers use fixed values.
 
+**Breaking the review-fix loop for one-shot automation.** If an external agent responds to a review by pushing fixes, each such push would otherwise trigger another review, whose findings prompt another round of fixes. Set `push_trigger_ignored_commit_message_contains` to the marker your automation puts in its fix-commit messages: a push whose every commit message contains one of the markers (case-insensitive substring match) skips `push_commands`, while any unmarked commit is reviewed normally and manual commands such as `/review` still run. This gives a bounded one-shot flow — review once, let the automation apply one round of fixes in marked commits, verify with your own CI, then merge (for example by enabling GitHub auto-merge once required checks pass) or stop for a human when checks fail. PR-Agent itself neither applies an external agent's fixes nor merges the PR.
+
+```toml
+[github_app]
+handle_push_trigger = true
+push_commands = ["/review"]
+push_trigger_ignored_commit_message_contains = ["autopilot: review fixes"]
+```
+
+For the GitHub Action, `github_action_config.push_trigger_ignored_commit_message_contains` takes precedence and otherwise falls back to the `github_app` value above. The setting is operator/root configuration: comment arguments such as `/review --github_app.push_trigger_ignored_commit_message_contains=...` are rejected, so a commenter cannot silence future automatic push reviews.
+
 ### GitHub Action
 
 `GitHub Action` is a different way to trigger PR-Agent commands, and uses a different configuration mechanism than `GitHub App`.<br>

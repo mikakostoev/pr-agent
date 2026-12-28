@@ -33,6 +33,7 @@ def test_all_conditions_clean_allows_approval():
         ({"failed_chunk_count": 1}, "part of the diff was not reviewed"),
         ({"partial_review_error": RuntimeError("fallbacks exhausted")}, "part of the diff was not reviewed"),
         ({"state_blocked": True}, "review finding state could not be updated"),
+        ({"review_degraded": True}, "part of the diff could not be fully reviewed"),
     ],
 )
 def test_each_failing_condition_refuses_with_its_reason(override, reason):

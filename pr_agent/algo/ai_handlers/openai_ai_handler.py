@@ -1,11 +1,19 @@
 from os import environ
 
+import httpx
 import openai
 from openai import AsyncOpenAI
-from tenacity import retry, retry_if_exception_type, retry_if_not_exception_type, stop_after_attempt
+from tenacity import (
+    retry,
+    retry_if_exception_type,
+    retry_if_not_exception_type,
+    stop_after_attempt,
+    wait_random_exponential,
+)
 
 from pr_agent.algo.ai_handlers.base_ai_handler import BaseAiHandler
 from pr_agent.algo.ai_handlers.litellm_ai_handler import _message_logging_disabled
+from pr_agent.algo.ai_handlers.litellm_helpers import _configured_ai_timeout
 from pr_agent.algo.run_details import record_ai_call
 from pr_agent.config_loader import get_settings
 from pr_agent.log import get_logger
@@ -46,6 +54,7 @@ class OpenAIHandler(BaseAiHandler):
              openai.AuthenticationError, openai.PermissionDeniedError)
         ),
         stop=stop_after_attempt(OPENAI_RETRIES),
+        wait=wait_random_exponential(multiplier=1, min=1, max=20),
     )
     async def chat_completion(self, model: str, system: str, user: str, temperature: float = 0.2, img_path: str = None):
         try:
@@ -57,12 +66,19 @@ class OpenAIHandler(BaseAiHandler):
             if not hide_message_logs:
                 get_logger().debug("Prompts", artifact={"system": system, "user": user})
             messages = self.build_request_messages(model, system, user)
-            client = AsyncOpenAI()
+            # One timeout/retry layer: SDK defaults multiply with tenacity's attempts.
+            client = AsyncOpenAI(timeout=_configured_ai_timeout(), max_retries=0)
             chat_completion = await client.chat.completions.create(
                 model=model,
                 messages=messages,
                 temperature=temperature,
             )
+            if not getattr(chat_completion, "choices", None):
+                raise openai.APIError(
+                    "Empty choices in model response",
+                    request=httpx.Request("POST", "https://api.openai.com/v1/chat/completions"),
+                    body=None,
+                )
             resp = chat_completion.choices[0].message.content
             finish_reason = chat_completion.choices[0].finish_reason
             usage = chat_completion.usage

@@ -472,6 +472,17 @@ async def _start_queued_processes(task_queue, max_allowed_parallel_tasks, active
             get_logger().error(f"Polling dispatch stopped with {len(task_queue)} tasks not dispatched")
 
 
+_HANDLED_IDS_LIMIT = 20_000
+_HANDLED_IDS_KEEP = 10_000
+
+
+def _trim_handled_ids(handled_ids: set) -> None:
+    """Bound the long-lived handled-id set: drop the oldest (smallest) ids past the limit."""
+    if len(handled_ids) > _HANDLED_IDS_LIMIT:
+        for old_id in sorted(handled_ids)[: len(handled_ids) - _HANDLED_IDS_KEEP]:
+            handled_ids.discard(old_id)
+
+
 async def polling_loop():
     """
     Polls for notifications and handles them accordingly.
@@ -523,6 +534,7 @@ async def polling_loop():
                             last_modified[0] = response.headers['Last-Modified']
                             since[0] = None
                         notifications = await response.json()
+                        _trim_handled_ids(handled_ids)
                         if not notifications:
                             continue
                         get_logger().info(f"Received {len(notifications)} notifications")

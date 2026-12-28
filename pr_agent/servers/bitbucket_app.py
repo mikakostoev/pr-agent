@@ -359,12 +359,14 @@ async def handle_github_webhooks(background_tasks: BackgroundTasks, request: Req
     jwt_parts = jwt_header.split() if jwt_header else []
     if len(jwt_parts) != 2 or jwt_parts[0].casefold() != "jwt":
         get_logger().error("Bitbucket webhook authorization header is malformed")
-        return "OK"
+        return JSONResponse(status_code=401, content={"detail": "Webhook authentication failed."})
     # Verify the JWT before parsing the body so an unauthenticated payload is
     # never decoded. The signature and qsh only need the header, method and path.
     verified = _verify_webhook_jwt(jwt_parts[1], request)
     if verified is None:
-        return "OK"
+        # 401, not 200: a secret drift must be visible to Atlassian (and retried) instead
+        # of silently dropping every legitimate webhook as a successful delivery.
+        return JSONResponse(status_code=401, content={"detail": "Webhook authentication failed."})
     client_key, shared_secret = verified
 
     data = await request.json()

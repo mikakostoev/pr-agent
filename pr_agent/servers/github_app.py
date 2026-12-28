@@ -28,6 +28,7 @@ from pr_agent.servers.github_common import (
     _normalise_setting_list,
     _reformat_quote_ask_command,
     handle_file_question_comment,
+    push_only_ignored_commit_messages,
     pushed_base_branch_merge,
     revoke_auto_approval_on_push,
 )
@@ -385,6 +386,15 @@ async def handle_push_trigger_for_new_commits(body: dict[str, Any],
             and pushed_base_branch_merge(git_provider, before_sha, after_sha)):
         get_logger().info(f"Skipping {event}: the push only merged the base branch")
         return {}
+    if push_only_ignored_commit_messages(
+        body,
+        git_provider,
+        before_sha,
+        after_sha,
+        getattr(get_settings().github_app, "push_trigger_ignored_commit_message_contains", []),
+    ):
+        get_logger().info(f"Skipping {event}: every pushed commit carries an ignored commit-message marker")
+        return {}
 
     async with push_trigger_slot(
         api_url,
@@ -392,7 +402,9 @@ async def handle_push_trigger_for_new_commits(body: dict[str, Any],
         ttl=get_settings().github_app.push_trigger_pending_tasks_ttl,
     ) as proceed:
         if not proceed:
-            return {}
+            # False, so _handle_request does not record this delivery as completed and a
+            # manual redelivery can run the dropped push (mirrors the settings-failure path).
+            return False
         if get_identity_provider().verify_eligibility("github", sender_id, api_url) is not Eligibility.NOT_ELIGIBLE:
             get_logger().info(f"Performing incremental review for {api_url=} because of {event=} and {action=}")
             return await _perform_auto_commands_github("push_commands", agent, body, api_url, log_context)

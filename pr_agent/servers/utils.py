@@ -262,9 +262,13 @@ def verify_signature(payload_body, secret_token, signature_header):
     """
     if not signature_header:
         raise HTTPException(status_code=403, detail="x-hub-signature-256 header is missing!")
-    hash_object = hmac.new(secret_token.encode('utf-8'), msg=payload_body, digestmod=hashlib.sha256)
-    expected_signature = "sha256=" + hash_object.hexdigest()
-    if not hmac.compare_digest(expected_signature, signature_header):
+    # Compare on UTF-8 bytes (as basic_auth_matches does): compare_digest on str raises
+    # TypeError for non-ASCII input, turning a forged header into a 500 instead of a 403,
+    # and a non-str configured secret would raise AttributeError on encode.
+    hash_object = hmac.new(str(secret_token).encode('utf-8'), msg=payload_body, digestmod=hashlib.sha256)
+    expected_signature = ("sha256=" + hash_object.hexdigest()).encode('utf-8')
+    header_bytes = signature_header.encode('utf-8') if isinstance(signature_header, str) else signature_header
+    if not hmac.compare_digest(expected_signature, header_bytes):
         raise HTTPException(status_code=403, detail="Request signatures didn't match!")
 
 
@@ -411,13 +415,31 @@ async def push_trigger_slot(key: str, *, allow_backlog: bool, ttl: int | None) -
             acquired = True
         yield True
     finally:
-        async with state.condition:
-            if acquired:
-                state.running = False
-            state.active_tasks -= 1
-            state.condition.notify(1)
-            if state.active_tasks == 0:
-                del _active_push_trigger_states[key]
+        # Free the slot synchronously first: the bookkeeping needs no lock (this coroutine
+        # cannot be interrupted between awaits), and a second cancellation arriving while
+        # awaiting the condition lock must not leak running/active_tasks forever.
+        if acquired:
+            state.running = False
+        state.active_tasks -= 1
+        if state.active_tasks == 0 and _active_push_trigger_states.get(key) is state:
+            del _active_push_trigger_states[key]
+
+        async def _notify_waiter():
+            async with state.condition:
+                state.condition.notify(1)
+
+        notify_task = asyncio.ensure_future(_notify_waiter())
+        cancelled = False
+        while not notify_task.done():
+            try:
+                await asyncio.shield(notify_task)
+            except asyncio.CancelledError:
+                cancelled = True
+                current = asyncio.current_task()
+                if current is not None and current.cancelling():
+                    current.uncancel()
+        if cancelled:
+            raise asyncio.CancelledError
 
 
 def _extract_pr_metadata(data: dict, provider: str | None = None):

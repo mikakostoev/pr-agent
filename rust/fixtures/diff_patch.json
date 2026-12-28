@@ -1,0 +1,112 @@
+{
+  "cases": [
+    {
+      "hunk_fingerprint": {
+        "ok": true,
+        "value": [
+          "@@ -1 +1 @@\n-old\n+new",
+          "@@ -2,0 +3 @@\n+added"
+        ]
+      },
+      "id": "two_files",
+      "input": {
+        "diff": "diff --git a/a.py b/a.py\n--- a/a.py\n+++ b/a.py\n@@ -1 +1 @@\n-old\n+new\ndiff --git a/b.py b/b.py\n--- a/b.py\n+++ b/b.py\n@@ -2,0 +3 @@\n+added\n"
+      },
+      "split_diff_lines": {
+        "ok": true,
+        "value": [
+          "diff --git a/a.py b/a.py",
+          "--- a/a.py",
+          "+++ b/a.py",
+          "@@ -1 +1 @@",
+          "-old",
+          "+new",
+          "diff --git a/b.py b/b.py",
+          "--- a/b.py",
+          "+++ b/b.py",
+          "@@ -2,0 +3 @@",
+          "+added"
+        ]
+      }
+    },
+    {
+      "hunk_fingerprint": {
+        "ok": true,
+        "value": [
+          "@@ -1 +1 @@\n-old\n+new"
+        ]
+      },
+      "id": "single_hunk",
+      "input": {
+        "diff": "diff --git a/a.py b/a.py\n--- a/a.py\n+++ b/a.py\n@@ -1 +1 @@\n-old\n+new\n"
+      },
+      "split_diff_lines": {
+        "ok": true,
+        "value": [
+          "diff --git a/a.py b/a.py",
+          "--- a/a.py",
+          "+++ b/a.py",
+          "@@ -1 +1 @@",
+          "-old",
+          "+new"
+        ]
+      }
+    },
+    {
+      "hunk_fingerprint": {
+        "ok": true,
+        "value": [
+          "@@ -1 +1 @@\n-old\n+new\n\\ No newline at end of file"
+        ]
+      },
+      "id": "no_newline_marker",
+      "input": {
+        "diff": "diff --git a/a.py b/a.py\n--- a/a.py\n+++ b/a.py\n@@ -1 +1 @@\n-old\n+new\n\\ No newline at end of file\n"
+      },
+      "split_diff_lines": {
+        "ok": true,
+        "value": [
+          "diff --git a/a.py b/a.py",
+          "--- a/a.py",
+          "+++ b/a.py",
+          "@@ -1 +1 @@",
+          "-old",
+          "+new",
+          "\\ No newline at end of file"
+        ]
+      }
+    },
+    {
+      "count_patch_lines": {
+        "ok": true,
+        "value": [
+          2,
+          1
+        ]
+      },
+      "id": "hunk_line_numbers",
+      "input": {
+        "head_file": "def first():\n    return 2\n\n\ndef second():\n    return 3\n",
+        "patch": "@@ -1,4 +1,5 @@\n def first():\n-    return 1\n+    return 2\n+\n \n def second():\n     return 3\n"
+      },
+      "numbered": {
+        "ok": true,
+        "value": "\n\n## File: 'a.py'\n\n@@ -1,4 +1,5 @@\n__new hunk__\n1  def first():\n2 +    return 2\n3 +\n4  \n5  def second():\n6      return 3\n__old hunk__\n def first():\n-    return 1\n \n def second():\n     return 3"
+      }
+    },
+    {
+      "handle_patch_deletions": {
+        "ok": true,
+        "value": "@@ -1,4 +1,5 @@\n def first():\n-    return 1\n+    return 2\n+\n \n def second():\n     return 3"
+      },
+      "id": "handle_deletions",
+      "input": {
+        "head_file": "def first():\n    return 2\n\n\ndef second():\n    return 3\n",
+        "patch": "@@ -1,4 +1,5 @@\n def first():\n-    return 1\n+    return 2\n+\n \n def second():\n     return 3\n"
+      }
+    }
+  ],
+  "generator": "scripts/parity/record.py",
+  "python_version": "3.12",
+  "topic": "diff_patch"
+}

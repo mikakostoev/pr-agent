@@ -915,7 +915,8 @@ def update_settings_from_args(args: list[str]) -> list[str]:
                             get_logger().info(f'Merged keys {sorted(value.keys())} into section {key}')
                         else:
                             get_settings().set(key, value)
-                            get_logger().info(f'Updated setting {key} to: "{value}"')
+                            # Never log the value: a setting may carry a secret.
+                            get_logger().info(f'Updated setting {key}')
                     elif isinstance(existing, dict):
                         # A non-mapping section value would replace the whole table
                         # with a scalar, breaking every attribute read on it.
@@ -924,10 +925,10 @@ def update_settings_from_args(args: list[str]) -> list[str]:
                         )
                     else:
                         get_settings().set(key, value)
-                        get_logger().info(f'Updated setting {key} to: "{value}"')
+                        get_logger().info(f'Updated setting {key}')
                 else:
                     get_settings().set(key, value)
-                    get_logger().info(f'Updated setting {key} to: "{value}"')
+                    get_logger().info(f'Updated setting {key}')
             else:
                 other_args.append(arg.strip())
     return other_args
@@ -941,8 +942,9 @@ def _fix_key_value(key: str, value: str):
     value = value.strip()
     try:
         value = yaml.safe_load(value)
-    except Exception as e:
-        get_logger().debug(f"Failed to parse YAML for config override {key}={value}", exc_info=e)
+    except Exception:
+        # No value/exc_info in the log: the raw override may carry a secret.
+        get_logger().debug(f"Failed to parse YAML for config override {key}; using the raw string value")
     return key, value
 
 

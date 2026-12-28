@@ -1516,6 +1516,32 @@ async def test_synchronize_skips_bot_commit(monkeypatch, tmp_path, restore_githu
 
 
 @pytest.mark.asyncio
+async def test_synchronize_skips_push_when_every_pushed_commit_carries_the_marker(
+    monkeypatch, tmp_path, restore_github_settings
+):
+    handled = []
+    _patch_synchronize_deps(monkeypatch, handled, ["/describe"])
+    provider = SimpleNamespace(get_pr_commits=lambda: [
+        SimpleNamespace(sha="abc", message="feat: original work"),
+        SimpleNamespace(sha="def", message="autopilot: review fixes"),
+    ])
+    monkeypatch.setattr(github_action_runner, "apply_repo_settings", lambda pr_url: provider)
+    settings = get_settings()
+    monkeypatch.setitem(
+        settings.store["github_app"],
+        "push_trigger_ignored_commit_message_contains",
+        ["autopilot: review fixes"],
+    )
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(_write_synchronize_event(tmp_path, before_sha="abc", after_sha="def")))
+    monkeypatch.setenv("GITHUB_TOKEN", "token")
+
+    await github_action_runner.run_action()
+
+    assert handled == []
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("setting_name", "event_kwargs"),
     [

@@ -203,7 +203,13 @@ def handle_line_comment(body: str, thread_id: int, comment_id: int, provider: Az
 # currently only basic auth is supported with azure webhooks
 # for this reason, https must be enabled to ensure the credentials are not sent in clear text
 def authorize(credentials: HTTPBasicCredentials = Depends(security)):  # noqa: B008
-    if not WEBHOOK_USERNAME or not WEBHOOK_PASSWORD:
+    # Read credentials per request so a rotation in host settings takes effect without a
+    # restart; fall back to the import-time values when the section is absent (tests patch
+    # the module globals).
+    configured = get_settings().get("azure_devops_server") or {}
+    webhook_username = configured.get("webhook_username") or WEBHOOK_USERNAME
+    webhook_password = configured.get("webhook_password") or WEBHOOK_PASSWORD
+    if not webhook_username or not webhook_password:
         get_logger().error("Rejecting Azure DevOps webhook: set both "
                            "azure_devops_server.webhook_username and azure_devops_server.webhook_password")
         raise HTTPException(status_code=403, detail="Webhook authentication is not configured.")
@@ -215,7 +221,7 @@ def authorize(credentials: HTTPBasicCredentials = Depends(security)):  # noqa: B
             headers={"WWW-Authenticate": "Basic"},
         )
 
-    if not basic_auth_matches(credentials, WEBHOOK_USERNAME, WEBHOOK_PASSWORD):
+    if not basic_auth_matches(credentials, webhook_username, webhook_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail='Incorrect username or password.',

@@ -14,7 +14,34 @@ USER_REGEX_BUDGET_SECONDS = 1.0
 # together (a conservative bound for nested ones) may not exceed USER_REGEX_MAX_REPEAT_PRODUCT.
 USER_REGEX_MAX_LENGTH = 1024
 USER_REGEX_MAX_REPEAT_PRODUCT = 10_000
-_COUNTED_REPEAT_RE = re.compile(r"\{(\d+)(?:,\d*)?\}")
+_COUNTED_REPEAT_RE = re.compile(r"\{(\d+)(?:,(\d*))?\}")
+
+
+def _outside_char_classes(pattern: str) -> str:
+    """The pattern with character-class contents and escaped characters blanked out.
+
+    Counted-repeat braces inside a class (`[{2}]`) or escaped (`\\{2}`) are literals,
+    not repeats, so they must not feed the compile-cost product.
+    """
+    cleaned = []
+    in_class = False
+    escaped = False
+    for char in pattern:
+        if escaped:
+            escaped = False
+            cleaned.append(" ")
+        elif char == "\\":
+            escaped = True
+            cleaned.append(" ")
+        elif char == "[" and not in_class:
+            in_class = True
+            cleaned.append(" ")
+        elif char == "]" and in_class:
+            in_class = False
+            cleaned.append(" ")
+        else:
+            cleaned.append(" " if in_class else char)
+    return "".join(cleaned)
 
 
 def compile_user_regex(pattern):
@@ -25,10 +52,23 @@ def compile_user_regex(pattern):
     if isinstance(pattern, str):
         if len(pattern) > USER_REGEX_MAX_LENGTH:
             raise re.error(f"pattern is {len(pattern)} characters long; the limit is {USER_REGEX_MAX_LENGTH}")
-        repeats = 1
-        for counted in _COUNTED_REPEAT_RE.finditer(pattern):
-            repeats *= max(int(counted.group(1)), 1)
-            if repeats > USER_REGEX_MAX_REPEAT_PRODUCT:
+        min_repeats = 1
+        max_repeats = 1
+        counted_repeats = 0
+        for counted in _COUNTED_REPEAT_RE.finditer(_outside_char_classes(pattern)):
+            counted_repeats += 1
+            minimum = int(counted.group(1))
+            upper = counted.group(2)
+            # A single optional repeat ({0,N}) compiles to one repeat node and stays
+            # cheap, but with several repeats the upper bounds multiply into the
+            # nested-unrolling cost ((?:a{0,9999}){0,9999}), so bound those by the
+            # upper bound while a lone repeat keeps the historical minimum bound.
+            maximum = int(upper) if upper else minimum
+            min_repeats *= max(minimum, 1)
+            max_repeats *= max(maximum, 1)
+            if min_repeats > USER_REGEX_MAX_REPEAT_PRODUCT or (
+                counted_repeats > 1 and max_repeats > USER_REGEX_MAX_REPEAT_PRODUCT
+            ):
                 raise re.error(f"pattern repeats more than {USER_REGEX_MAX_REPEAT_PRODUCT} times in total")
     re.compile(pattern)
     try:

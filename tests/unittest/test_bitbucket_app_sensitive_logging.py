@@ -80,7 +80,7 @@ async def test_webhook_rejects_malformed_authorization_header(monkeypatch, heade
         request,
     )
 
-    assert result == "OK"
+    assert result.status_code == 401
     assert request.json_calls == 0
     assert not background_tasks.tasks
     assert "Bitbucket webhook authorization header is malformed" in repr(logger.calls)
@@ -118,7 +118,11 @@ async def test_installed_webhook_does_not_log_credentials(monkeypatch):
 async def test_webhook_looks_up_secret_by_hashed_client_key(monkeypatch):
     client_key = "ari:cloud:bitbucket::workspace/{client-key}"
     shared_secret = "shared-secret-with-enough-bytes-for-hs256"
-    token = jwt.encode({"iss": client_key, "aud": "https://app.example"}, shared_secret, algorithm="HS256")
+    token = jwt.encode(
+        {"iss": client_key, "aud": "https://app.example", "qsh": bitbucket_app._compute_qsh("POST", "/webhook")},
+        shared_secret,
+        algorithm="HS256",
+    )
     looked_up = []
 
     class SecretProvider:
@@ -152,7 +156,11 @@ async def test_webhook_looks_up_secret_by_hashed_client_key(monkeypatch):
 async def test_webhook_falls_back_to_legacy_client_key_secret(monkeypatch):
     client_key = "legacy-client-key"
     shared_secret = "shared-secret-with-enough-bytes-for-hs256"
-    token = jwt.encode({"iss": client_key, "aud": "https://app.example"}, shared_secret, algorithm="HS256")
+    token = jwt.encode(
+        {"iss": client_key, "aud": "https://app.example", "qsh": bitbucket_app._compute_qsh("POST", "/webhook")},
+        shared_secret,
+        algorithm="HS256",
+    )
     looked_up = []
 
     class SecretProvider:

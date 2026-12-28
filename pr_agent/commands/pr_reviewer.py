@@ -246,7 +246,12 @@ def _count_unread_files(model_files, complete_files) -> int:
     """Count the files of the complete PR diff whose current path is absent from the diff the model read,
     such as files removed by the ignore rules or the file-type filter. An entry without a path counts as unread."""
     read_paths = {path for file in model_files or [] if (path := _changed_file_path(file))}
-    return sum(1 for file in complete_files if _changed_file_path(file) not in read_paths)
+    # A file whose content could not be fetched counts as unread even when its filename is
+    # present in both lists (its patch was replaced by an unreadable-file notice).
+    return sum(
+        1 for file in complete_files
+        if _changed_file_path(file) not in read_paths or getattr(file, "content_fetch_failed", False)
+    )
 
 
 def _is_structural_reach_key(key) -> bool:
@@ -2875,7 +2880,10 @@ class PRReviewer:
         if not self._auto_approval_enabled():
             return
         if not _as_bool_setting(settings.pr_reviewer.get("require_merge_recommendation", False)):
-            get_logger().warning("enable_auto_approval needs pr_reviewer.require_merge_recommendation; not approving")
+            reason = "enable_auto_approval needs pr_reviewer.require_merge_recommendation"
+            get_logger().warning(f"{reason}; not approving")
+            self._withdraw_auto_approval(reason)
+            return
         model_recommendation, model_risk_level = getattr(self, "_approval_model_fields", (None, None))
         allowed, reason = approval_allowed(
             review_completed=review_completed,
@@ -2889,6 +2897,7 @@ class PRReviewer:
             failed_chunk_count=getattr(self, "review_failed_chunk_count", 0),
             partial_review_error=partial_review_error,
             state_blocked=getattr(self, "_review_state_blocked", False),
+            review_degraded=getattr(self, "_review_degraded", False),
         )
         bot_display_name = get_bot_display_name()
         if allowed:

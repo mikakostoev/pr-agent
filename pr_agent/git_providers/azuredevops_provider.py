@@ -1421,10 +1421,15 @@ class AzureDevopsProvider(GitProvider):
         )
 
     def publish_inline_comments(self, comments: list[dict], disable_fallback: bool = False):
-            overall_success = True
+            # Partial success is success (as in the Bitbucket Server/CodeCommit siblings):
+            # reporting total failure makes the caller republish the whole batch and
+            # duplicate the threads that did land.
+            attempted_count = 0
+            published_count = 0
             for comment in comments:
                 if not comment:
                     continue
+                attempted_count += 1
                 # Reset the name for each comment, including failures during lookup.
                 relevant_file = "unknown file"
                 try:
@@ -1450,6 +1455,7 @@ class AzureDevopsProvider(GitProvider):
                         body = (f"`{relevant_file}` - could not be anchored to a file in the PR diff\n\n"
                                 f"{comment_body}")
                     self.publish_comment(body, thread_context=thread_context)
+                    published_count += 1
                     if get_verbosity_level() >= 2:
                         get_logger().info(
                             f"Published code suggestion on {self.pr_num} at {relevant_file}"
@@ -1458,8 +1464,7 @@ class AzureDevopsProvider(GitProvider):
                     get_logger().error(
                         f"Azure DevOps failed to publish code suggestion on {self.pr_num} at "
                         f"{relevant_file}, error: {e}")
-                    overall_success = False
-            return overall_success
+            return published_count > 0 or attempted_count == 0
 
     @cache_languages
     def get_languages(self):

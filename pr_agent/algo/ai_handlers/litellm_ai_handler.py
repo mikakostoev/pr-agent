@@ -138,11 +138,13 @@ from pr_agent.algo.ai_handlers.cloud_auth import (
 from pr_agent.algo.ai_handlers.litellm_helpers import (
     EmptyTruncatedResponseError,
     _close_stream,
+    _configured_ai_timeout,
     _get_azure_ad_credential,
     _get_azure_ad_token,
     _handle_streaming_response,
     _process_litellm_extra_body,
     _response_field,
+    _stream_content_text,
     get_repetition_penalty,
 )
 from pr_agent.algo.ai_handlers.openrouter_model_info import MODEL_CONTEXT_TIMEOUT, fetch_model_context
@@ -3442,7 +3444,7 @@ class LiteLLMAIHandler(BaseAiHandler):
                 kwargs = {
                     "model": model,
                     "messages": messages,
-                    "timeout": get_settings().config.ai_timeout,
+                    "timeout": _configured_ai_timeout(),
                 }
                 if deployment_id:
                     kwargs["deployment_id"] = deployment_id
@@ -3898,8 +3900,9 @@ class LiteLLMAIHandler(BaseAiHandler):
             response = await self._acompletion(_completion=_completion, **kwargs)
             if streaming or hasattr(response, "__aiter__"):
                 try:
-                    async for _ in response:
-                        pass
+                    async with asyncio.timeout(timeout):
+                        async for _ in response:
+                            pass
                 finally:
                     if stream_cleanup is None:
                         await _close_stream(response)
@@ -3943,6 +3946,10 @@ class LiteLLMAIHandler(BaseAiHandler):
                     body=None,
                 )
             content = response["choices"][0]['message']['content']
+            if isinstance(content, list):
+                # Content-part payloads: join the text parts instead of returning a list
+                # that crashes downstream .strip() callers outside the fallback handling.
+                content = _stream_content_text(content)
             finish_reason = response["choices"][0]["finish_reason"]
             if not content or (isinstance(content, str) and content.isspace()):
                 get_logger().warning(

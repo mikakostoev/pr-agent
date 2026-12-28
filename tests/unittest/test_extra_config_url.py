@@ -956,7 +956,9 @@ def test_extra_logging_opt_out_survives_repo_override(tmp_path, monkeypatch, set
         get_settings().set("CONFIG.USE_REPO_SETTINGS_FILE", True)
         apply_repo_settings("https://example.com/pr/1")
 
-        assert get_settings().get("LITELLM.TURN_OFF_MESSAGE_LOGGING") is False
+        # turn_off_message_logging is host-only in repo settings, so the repo's
+        # false cannot land at all and the host opt-out stays in effect.
+        assert get_settings().get("LITELLM.TURN_OFF_MESSAGE_LOGGING") is True
         assert litellm_handler._message_logging_disabled(get_settings()) is True
 
 
@@ -981,7 +983,8 @@ async def test_frozen_extra_logging_opt_out_survives_repo_override(
         assert await load_host_settings_for_webhook() is True
         apply_repo_settings("https://example.com/pr/1")
 
-        assert get_settings().get("LITELLM.TURN_OFF_MESSAGE_LOGGING") is False
+        # The host value survives verbatim (bool or its string form); the repo cannot replace it.
+        assert str(get_settings().get("LITELLM.TURN_OFF_MESSAGE_LOGGING")).lower() == "true"
         assert litellm_handler._message_logging_disabled(get_settings()) is True
 
 

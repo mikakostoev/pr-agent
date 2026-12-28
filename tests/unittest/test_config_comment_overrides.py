@@ -20,10 +20,6 @@ ROOT = Path(__file__).resolve().parents[2]
 CONFIG_TOML = ROOT / "pr_agent/settings/configuration.toml"
 
 COMMENT_OVERRIDABLE_KEYS = {
-    "artifacts": frozenset({
-        "artifact_instructions", "artifact_label", "artifact_path", "enable", "max_artifact_size",
-        "target_commands", "truncate_from",
-    }),
     "asana": frozenset({
         "request_timeout",
     }),
@@ -86,9 +82,8 @@ COMMENT_OVERRIDABLE_KEYS = {
     }),
     "litellm": frozenset({
         "base_models", "cache_control_injection_points",
-        "callback_timeout_seconds", "custom_llm_provider", "enable_callbacks", "failure_callback",
-        "force_streaming_api_base_substrings", "force_streaming_custom_llm_provider", "service_callback",
-        "success_callback",
+        "callback_timeout_seconds", "custom_llm_provider",
+        "force_streaming_api_base_substrings", "force_streaming_custom_llm_provider",
     }),
     "model_routing": frozenset({
         "enable", "rules",
@@ -99,10 +94,6 @@ COMMENT_OVERRIDABLE_KEYS = {
     }),
     "openrouter": frozenset({
         "allow_fallbacks", "max_tokens", "provider_only", "provider_order",
-    }),
-    "otel": frozenset({
-        "environment", "exporter_type", "include_error_details", "is_enabled", "otlp_protocol",
-        "otlp_timeout", "prometheus_multiproc_dir", "service_name",
     }),
     "pinecone": frozenset({
         "cloud", "region",

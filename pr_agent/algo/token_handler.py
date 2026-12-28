@@ -178,7 +178,12 @@ class TokenHandler:
             return system_prompt_tokens + user_prompt_tokens
         except Exception as e:
             get_logger().error(f"Error in _get_system_user_tokens: {e}")
-            return 0
+            # Fail closed: returning 0 would let callers pack the diff as if the fixed
+            # prompt cost nothing. Estimate conservatively (~4 chars/token) from the
+            # templates plus the rendered variable values instead.
+            estimate = len(system) + len(user)
+            estimate += sum(len(str(value)) for value in vars.values())
+            return max(estimate // 4, 1)
 
     def _azure_mode(self) -> bool:
         """Return whether the configured OpenAI endpoint is Azure OpenAI."""

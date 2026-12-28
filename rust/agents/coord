@@ -1,0 +1,153 @@
+#!/bin/sh
+# Shared message bus for the Rakazo Rust migration agents.
+# Lives outside every worktree so all agents see the same state.
+set -eu
+
+ROOT=${COORD_ROOT:?set COORD_ROOT to a directory outside every worktree, for example ~/.t3/coord/<project>-wave1}
+BOARD="$ROOT/board.md"
+NOW() { date -u +%Y-%m-%dT%H:%M:%SZ; }
+
+# mkdir-based lock; works on macOS and Linux, no flock needed.
+lock() {
+  i=0
+  while ! mkdir "$ROOT/.lock" 2>/dev/null; do
+    i=$((i + 1))
+    [ "$i" -gt 300 ] && { echo "coord: lock timeout" >&2; return 1; }
+    sleep 0.1
+  done
+}
+unlock() { rmdir "$ROOT/.lock" 2>/dev/null || true; }
+
+append() { # append <file> <line>
+  lock
+  printf '%s\n' "$2" >>"$1"
+  unlock
+}
+
+usage() {
+  cat <<'EOF'
+coord commands:
+  board                          print the shared board
+  status                         claims + last board entries
+  post <from> <to|all> <text>    send a message to an agent inbox (or everyone)
+  read <agent>                   print and archive your inbox
+  decide <agent> <text>          append a DECISION to the board
+  question <agent> <topic> <text> open a question thread
+  answer <agent> <topic> <text>   answer a question thread
+  show <topic>                   print question + answers for a topic
+  claim <agent> <topic>          atomically claim an ownership topic
+  release <agent> <topic>        release a claim you own
+  waitfor <topic> [seconds]      block until a topic is claimed (default 600s)
+  owners                         list claims
+EOF
+}
+
+cmd=${1:-}
+[ -n "$cmd" ] || { usage; exit 2; }
+shift || true
+
+case "$cmd" in
+board)
+  cat "$BOARD"
+  ;;
+status)
+  echo "== board tail"
+  tail -n 25 "$BOARD"
+  echo
+  echo "== claims"
+  for d in "$ROOT"/claims/*; do
+    [ -d "$d" ] || continue
+    printf '%-28s %s\n' "$(basename "$d")" "$(cat "$d/owner" 2>/dev/null || echo '?')"
+  done
+  ;;
+owners)
+  for d in "$ROOT"/claims/*; do
+    [ -d "$d" ] || continue
+    printf '%-28s %s\n' "$(basename "$d")" "$(cat "$d/owner" 2>/dev/null || echo '?')"
+  done
+  ;;
+post)
+  from=$1; to=$2; shift 2
+  line="- [$(NOW)] from $from: $*"
+  if [ "$to" = all ]; then
+    for f in "$ROOT"/inbox/*.md; do append "$f" "$line"; done
+  else
+    append "$ROOT/inbox/$to.md" "$line"
+  fi
+  echo "posted to $to"
+  ;;
+read)
+  agent=$1
+  f="$ROOT/inbox/$agent.md"
+  if [ ! -s "$f" ]; then echo "(inbox empty)"; exit 0; fi
+  cat "$f"
+  lock
+  mv "$f" "$ROOT/inbox/$agent.read.$(date -u +%s).md"
+  : >"$f"
+  unlock
+  ;;
+decide)
+  agent=$1; shift
+  append "$BOARD" "- DECISION [$(NOW)] $agent: $*"
+  echo "recorded"
+  ;;
+question)
+  agent=$1; topic=$2; shift 2
+  f="$ROOT/answers/$topic.md"
+  lock
+  { printf '# %s\n\n- [%s] QUESTION %s: %s\n' "$topic" "$(NOW)" "$agent" "$*" >>"$f"; } 2>/dev/null || true
+  unlock
+  append "$BOARD" "- QUESTION [$(NOW)] $agent ($topic): $*"
+  echo "asked in $f"
+  ;;
+answer)
+  agent=$1; topic=$2; shift 2
+  f="$ROOT/answers/$topic.md"
+  [ -f "$f" ] || { echo "coord: no such topic $topic" >&2; exit 1; }
+  append "$f" "- [$(NOW)] ANSWER $agent: $*"
+  append "$BOARD" "- ANSWER [$(NOW)] $agent ($topic): $*"
+  echo "answered in $f"
+  ;;
+show)
+  topic=$1
+  f="$ROOT/answers/$topic.md"
+  [ -f "$f" ] || { echo "(no topic $topic)"; exit 0; }
+  cat "$f"
+  ;;
+claim)
+  agent=$1; topic=$2
+  if mkdir "$ROOT/claims/$topic" 2>/dev/null; then
+    printf '%s\n' "$agent" >"$ROOT/claims/$topic/owner"
+    append "$BOARD" "- CLAIM [$(NOW)] $agent took $topic"
+    echo "CLAIMED $topic by $agent"
+  else
+    echo "TAKEN $topic by $(cat "$ROOT/claims/$topic/owner" 2>/dev/null || echo '?')"
+    exit 1
+  fi
+  ;;
+release)
+  agent=$1; topic=$2
+  if [ "$(cat "$ROOT/claims/$topic/owner" 2>/dev/null || echo '')" = "$agent" ]; then
+    rm -rf "$ROOT/claims/$topic"
+    append "$BOARD" "- RELEASE [$(NOW)] $agent released $topic"
+    echo "released $topic"
+  else
+    echo "coord: $agent does not own $topic" >&2
+    exit 1
+  fi
+  ;;
+waitfor)
+  topic=$1; limit=${2:-600}
+  i=0
+  while [ ! -d "$ROOT/claims/$topic" ]; do
+    i=$((i + 1))
+    [ "$i" -gt "$limit" ] && { echo "coord: timeout waiting for $topic" >&2; exit 1; }
+    sleep 1
+  done
+  echo "OWNER $(cat "$ROOT/claims/$topic/owner" 2>/dev/null || echo '?')"
+  ;;
+*)
+  usage
+  exit 2
+  ;;
+esac
