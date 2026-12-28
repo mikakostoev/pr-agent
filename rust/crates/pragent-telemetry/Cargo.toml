@@ -1,0 +1,29 @@
+[package]
+name = "pragent-telemetry"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+description = "Tracing setup, metrics facade and opt-in OTLP export for the Rust PR-Agent."
+
+[dependencies]
+pragent-core = { path = "../pragent-core" }
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[features]
+default = []
+# OTLP/JSON encoding of the metrics snapshot. Off by default, so a build that never exports
+# telemetry carries none of the exporter code. This crate deliberately owns no HTTP client:
+# wave 2 plugs `ReqwestTransport` (or anything else) into `OtlpExporter`.
+otlp = []
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true
