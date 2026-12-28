@@ -1,0 +1,14 @@
+[
+  {
+    "sha": "headsha",
+    "html_url": "https://github.com/org/repo/commit/headsha",
+    "commit": {
+      "message": "add a feature"
+    },
+    "parents": [
+      {
+        "sha": "basesha"
+      }
+    ]
+  }
+]

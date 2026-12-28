@@ -1,0 +1,33 @@
+{
+  "number": 7,
+  "title": "add a feature",
+  "body": "### **User description**\nAdds a feature.",
+  "html_url": "https://github.com/org/repo/pull/7",
+  "issue_url": "https://api.github.com/repos/org/repo/issues/7",
+  "state": "open",
+  "user": {
+    "login": "octocat"
+  },
+  "head": {
+    "ref": "feature",
+    "sha": "headsha",
+    "repo": {
+      "full_name": "org/repo"
+    }
+  },
+  "base": {
+    "ref": "main",
+    "sha": "basesha",
+    "repo": {
+      "full_name": "org/repo",
+      "default_branch": "main"
+    }
+  },
+  "changed_files": 2,
+  "commits": 1,
+  "labels": [
+    {
+      "name": "enhancement"
+    }
+  ]
+}

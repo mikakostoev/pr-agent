@@ -1,0 +1,18 @@
+[
+  {
+    "filename": "src/main.rs",
+    "status": "modified",
+    "additions": 1,
+    "deletions": 1,
+    "patch": "@@ -1 +1 @@\n-old\n+new\n",
+    "sha": "blob-new"
+  },
+  {
+    "filename": "src/added.rs",
+    "status": "added",
+    "additions": 2,
+    "deletions": 0,
+    "patch": "@@ -0,0 +1,2 @@\n+one\n+two\n",
+    "sha": "blob-added"
+  }
+]
