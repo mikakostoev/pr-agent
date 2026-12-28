@@ -399,6 +399,7 @@ See [GitHub App](../usage-guide/automations_and_usage.md#github-app).
 | `handle_push_trigger` | false | settings for "pull_request" event with "synchronize" action - used to detect and handle push triggers for new commits |
 | `push_trigger_ignore_bot_commits` | true |  |
 | `push_trigger_ignore_merge_commits` | true | skip push_commands when the push only merges the base branch into the previous head, as "Update branch" does |
+| `push_trigger_ignored_commit_message_contains` | [] | Skip push_commands when every pushed commit message contains one marker; see docs/docs/usage-guide/automations_and_usage.md |
 | `push_trigger_pending_tasks_backlog` | true | GitHub App only. Keep one queued push-trigger task per PR instead of dropping it; other servers always queue. |
 | `push_trigger_pending_tasks_ttl` | 300 | GitHub App only. Seconds idle per-PR push-trigger state is kept (other servers: 300); also the dedupe window when webhook_delivery_deduplication is on. |
 | `push_commands` | ["/describe", "/review"] |  |

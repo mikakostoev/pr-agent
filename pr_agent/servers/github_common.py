@@ -93,6 +93,99 @@ def pushed_base_branch_merge(git_provider: Any, before_sha: Any, after_sha: Any)
         return False
 
 
+# Upper bound for one configured push-trigger marker. Markers are plain substrings,
+# never patterns, and an over-long configured value is ignored rather than searched.
+_MAX_IGNORED_COMMIT_MESSAGE_MARKER_CHARS = 200
+
+
+def _payload_commit_messages(payload: dict) -> list[str] | None:
+    """Commit messages carried by a webhook payload, when it carries any.
+
+    Push events list their commits; pull_request synchronize events usually do not, so the
+    caller falls back to the provider's commit list. An empty list proves nothing.
+    """
+    commits = payload.get("commits") if isinstance(payload, dict) else None
+    if not isinstance(commits, list) or not commits:
+        return None
+    messages = []
+    for commit in commits:
+        message = None
+        if isinstance(commit, dict):
+            nested = commit.get("commit")
+            message = nested.get("message") if isinstance(nested, dict) else commit.get("message")
+        if not isinstance(message, str):
+            return None
+        messages.append(message)
+    return messages
+
+
+def _provider_pushed_commit_messages(git_provider: Any, before_sha: Any, after_sha: Any) -> list[str] | None:
+    """Messages of the commits a synchronize push added, read from the provider's PR commits.
+
+    The pushed range is the PR commits after `before_sha` up to and including `after_sha`.
+    Unknown endpoints (a force push whose previous head is no longer in the PR, or a head the
+    provider did not load) return None so the push is reviewed as an ordinary one.
+    """
+    get_pr_commits = getattr(git_provider, "get_pr_commits", None)
+    if not callable(get_pr_commits) or not (isinstance(after_sha, str) and after_sha):
+        return None
+    try:
+        commits = get_pr_commits()
+    except Exception as e:
+        get_logger().warning(f"Could not read pushed commit messages; handling the push: {e}")
+        return None
+    if not isinstance(commits, list) or not commits:
+        return None
+    shas = [commit.get("sha") if isinstance(commit, dict) else getattr(commit, "sha", None) for commit in commits]
+    if after_sha not in shas:
+        return None
+    after_index = shas.index(after_sha)
+    if isinstance(before_sha, str) and before_sha:
+        if before_sha not in shas[: after_index + 1]:
+            return None
+        pushed = commits[shas.index(before_sha) + 1 : after_index + 1]
+    else:
+        pushed = commits[after_index : after_index + 1]
+    if not pushed:
+        return None
+    messages = [
+        commit.get("message") if isinstance(commit, dict) else getattr(commit, "message", None)
+        for commit in pushed
+    ]
+    if not all(isinstance(message, str) for message in messages):
+        return None
+    return messages
+
+
+def push_only_ignored_commit_messages(
+    payload: dict, git_provider: Any, before_sha: Any, after_sha: Any, configured_markers: Any
+) -> bool:
+    """Whether every commit in a push carries a configured marker in its message.
+
+    This is the loop breaker for one-shot automation: an external agent applies one round of
+    review fixes in commits whose messages carry the operator's marker, and the push that lands
+    them must not start another automatic review (which would mint the next round of fixes).
+    A push with any unmarked commit is handled as an ordinary push. Manual commands still run.
+    """
+    markers = [
+        marker.strip().lower()
+        for marker in _normalise_setting_list(configured_markers)
+        if (
+            isinstance(marker, str)
+            and marker.strip()
+            and len(marker.strip()) <= _MAX_IGNORED_COMMIT_MESSAGE_MARKER_CHARS
+        )
+    ]
+    if not markers:
+        return False
+    messages = _payload_commit_messages(payload)
+    if messages is None:
+        messages = _provider_pushed_commit_messages(git_provider, before_sha, after_sha)
+    if not messages:
+        return False
+    return all(any(marker in message.lower() for marker in markers) for message in messages)
+
+
 def _reformat_quote_ask_command(comment_body: str) -> str | None:
     """Move a /ask command buried in a quoted Golf/mobile reply to the front so it
     is dispatched, preserving the whole question text. Returns None when the

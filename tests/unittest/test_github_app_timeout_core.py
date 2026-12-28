@@ -630,6 +630,52 @@ class TestPushTriggerDedupe:
         assert push_trigger_env["count"] == 0
         assert provider.looked_up == [("sha-after", "sha-before")]
 
+    @staticmethod
+    def _provider_with_pr_commits(monkeypatch, commits):
+        provider = SimpleNamespace(get_pr_commits=lambda: commits)
+        monkeypatch.setattr(github_app, "apply_repo_settings", lambda api_url: provider)
+        return provider
+
+    def test_skips_push_when_every_pushed_commit_carries_the_marker(self, push_trigger_env, monkeypatch):
+        body = _push_body()
+        self._provider_with_pr_commits(monkeypatch, [
+            SimpleNamespace(sha="sha-before", message="feat: original work"),
+            SimpleNamespace(
+                sha="sha-after",
+                message="chore: apply review suggestions\n\nautopilot: review fixes",
+            ),
+        ])
+        github_app.get_settings().github_app.push_trigger_ignored_commit_message_contains = [
+            "autopilot: review fixes"
+        ]
+
+        asyncio.run(
+            github_app.handle_push_trigger_for_new_commits(
+                body, "push", "alice", "1", "synchronize", {}, agent=None
+            )
+        )
+
+        assert push_trigger_env["count"] == 0
+
+    def test_processes_push_when_a_pushed_commit_lacks_the_marker(self, push_trigger_env, monkeypatch):
+        body = _push_body()
+        self._provider_with_pr_commits(monkeypatch, [
+            SimpleNamespace(sha="sha-before", message="feat: original work"),
+            SimpleNamespace(sha="mid", message="fix: human change"),
+            SimpleNamespace(sha="sha-after", message="autopilot: review fixes"),
+        ])
+        github_app.get_settings().github_app.push_trigger_ignored_commit_message_contains = [
+            "autopilot: review fixes"
+        ]
+
+        asyncio.run(
+            github_app.handle_push_trigger_for_new_commits(
+                body, "push", "alice", "1", "synchronize", {}, agent=None
+            )
+        )
+
+        assert push_trigger_env["count"] == 1
+
     def test_processes_push_that_is_not_a_base_branch_merge(self, push_trigger_env, monkeypatch):
         # Such as a merge pushed after a new commit, or a merge of another branch.
         body = _push_body()

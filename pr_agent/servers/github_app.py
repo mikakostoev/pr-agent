@@ -28,6 +28,7 @@ from pr_agent.servers.github_common import (
     _normalise_setting_list,
     _reformat_quote_ask_command,
     handle_file_question_comment,
+    push_only_ignored_commit_messages,
     pushed_base_branch_merge,
     revoke_auto_approval_on_push,
 )
@@ -384,6 +385,15 @@ async def handle_push_trigger_for_new_commits(body: dict[str, Any],
         )
             and pushed_base_branch_merge(git_provider, before_sha, after_sha)):
         get_logger().info(f"Skipping {event}: the push only merged the base branch")
+        return {}
+    if push_only_ignored_commit_messages(
+        body,
+        git_provider,
+        before_sha,
+        after_sha,
+        getattr(get_settings().github_app, "push_trigger_ignored_commit_message_contains", []),
+    ):
+        get_logger().info(f"Skipping {event}: every pushed commit carries an ignored commit-message marker")
         return {}
 
     async with push_trigger_slot(

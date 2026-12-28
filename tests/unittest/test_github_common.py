@@ -1,5 +1,6 @@
 import subprocess
 import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -105,3 +106,54 @@ def test_pushed_base_branch_merge(provider, before_sha, after_sha, expected):
     assert github_common.pushed_base_branch_merge(provider, before_sha, after_sha) is expected
     if isinstance(provider, _Provider):
         assert provider.looked_up == ([(after_sha, before_sha)] if before_sha and after_sha else [])
+
+
+class _CommitProvider:
+    def __init__(self, commits):
+        self._commits = commits
+
+    def get_pr_commits(self):
+        return self._commits
+
+
+def _commit(sha, message):
+    return SimpleNamespace(sha=sha, message=message)
+
+
+_MARKER = ["autopilot: review fixes"]
+_ALL_MARKED = _CommitProvider([
+    _commit("old", "feat: original work"),
+    _commit("before", "fix: human change"),
+    _commit("after", "AUTOPILOT: REVIEW FIXES\n\nApplied the review suggestions."),
+])
+_MIXED = _CommitProvider([
+    _commit("before", "feat: original work"),
+    _commit("mid", "fix: human change"),
+    _commit("after", "autopilot: review fixes"),
+])
+
+
+@pytest.mark.parametrize(
+    ("payload", "provider", "before_sha", "after_sha", "markers", "expected"),
+    [
+        ({}, _ALL_MARKED, "before", "after", _MARKER, True),
+        ({}, _MIXED, "before", "after", _MARKER, False),
+        ({}, _ALL_MARKED, "missing", "after", _MARKER, False),
+        ({}, _ALL_MARKED, "before", "missing", _MARKER, False),
+        ({}, _ALL_MARKED, None, "after", _MARKER, True),
+        ({"commits": [{"commit": {"message": "autopilot: review fixes"}}]}, None, "before", "after", _MARKER, True),
+        (
+            {"commits": [{"message": "autopilot: review fixes"}, {"message": "feat: human change"}]},
+            None, "before", "after", _MARKER, False,
+        ),
+        ({}, _ALL_MARKED, "before", "after", [], False),
+        ({}, None, "before", "after", _MARKER, False),
+    ],
+    ids=[
+        "all-pushed-marked", "mixed-push", "unknown-before", "unknown-after", "no-before-head-only",
+        "payload-commits-marked", "payload-commits-mixed", "no-markers", "no-source",
+    ],
+)
+def test_push_only_ignored_commit_messages(payload, provider, before_sha, after_sha, markers, expected):
+    result = github_common.push_only_ignored_commit_messages(payload, provider, before_sha, after_sha, markers)
+    assert result is expected

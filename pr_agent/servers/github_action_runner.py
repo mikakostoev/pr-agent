@@ -38,6 +38,7 @@ from pr_agent.servers.github_common import (
     handle_file_question_comment,
     handle_line_comments,
     matches_review_state,
+    push_only_ignored_commit_messages,
     pushed_base_branch_merge,
     revoke_auto_approval_on_push,
 )
@@ -450,6 +451,17 @@ async def run_action():
                     setting_name="github_action_config.push_trigger_ignore_bot_commits",
                 ) and sender_type == "Bot":
                     get_logger().info("Skipping synchronize: bot commit detected")
+                    return
+                ignored_markers = get_settings().get(
+                    "github_action_config.push_trigger_ignored_commit_message_contains",
+                    get_settings().get("github_app.push_trigger_ignored_commit_message_contains", []),
+                )
+                if push_only_ignored_commit_messages(
+                    event_payload, settings_provider, before_sha, after_sha, ignored_markers
+                ):
+                    get_logger().info(
+                        "Skipping synchronize: every pushed commit carries an ignored commit-message marker"
+                    )
                     return
                 push_commands = get_settings().get(
                     "github_action_config.push_commands",
