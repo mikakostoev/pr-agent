@@ -402,7 +402,9 @@ async def handle_push_trigger_for_new_commits(body: dict[str, Any],
         ttl=get_settings().github_app.push_trigger_pending_tasks_ttl,
     ) as proceed:
         if not proceed:
-            return {}
+            # False, so _handle_request does not record this delivery as completed and a
+            # manual redelivery can run the dropped push (mirrors the settings-failure path).
+            return False
         if get_identity_provider().verify_eligibility("github", sender_id, api_url) is not Eligibility.NOT_ELIGIBLE:
             get_logger().info(f"Performing incremental review for {api_url=} because of {event=} and {action=}")
             return await _perform_auto_commands_github("push_commands", agent, body, api_url, log_context)

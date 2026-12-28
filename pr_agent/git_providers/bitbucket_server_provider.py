@@ -603,7 +603,6 @@ class BitbucketServerProvider(GitProvider):
             self.workspace_slug,
             self.repo_slug,
             self.pr_num,
-            limit=100,
         )
         for activity in activities:
             if not isinstance(activity, dict) or activity.get("action") != "COMMENTED":

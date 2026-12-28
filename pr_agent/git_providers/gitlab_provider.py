@@ -965,7 +965,7 @@ class GitLabProvider(GitProvider):
 
         if not getattr(self, 'mr_commits', None):
             # gitlab returns commits newest-first; reverse to match PyGithub's oldest-first ordering
-            self.mr_commits = list(self.mr.commits(per_page=100))[::-1]
+            self.mr_commits = list(self.mr.commits(get_all=True, per_page=100))[::-1]
             if self.mr_commits:
                 self._cache_latest_commit_url(self.mr_commits[-1])
 
@@ -1111,7 +1111,7 @@ class GitLabProvider(GitProvider):
         return self.mr_commits[first_new_commit_index:] if first_new_commit_index is not None else []
 
     def get_pr_commits(self) -> list[PRCommit]:
-        raw_commits = list(self.mr.commits(per_page=100))[::-1]
+        raw_commits = list(self.mr.commits(get_all=True, per_page=100))[::-1]
         if raw_commits:
             self._cache_latest_commit_url(raw_commits[-1])
         commits = []
@@ -3587,7 +3587,7 @@ class GitLabProvider(GitProvider):
         """
         max_tokens = get_settings().get("CONFIG.MAX_COMMITS_TOKENS", None)
         try:
-            commits = list(self.mr.commits(per_page=100)._list)
+            commits = list(self.mr.commits(get_all=True, per_page=100)._list)
             commit_messages_list = [commit['message'] for commit in commits]
             commit_messages_str = "\n".join([f"{i + 1}. {message}" for i, message in enumerate(commit_messages_list)])
             if commits:

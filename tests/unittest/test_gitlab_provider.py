@@ -472,7 +472,7 @@ class TestGitLabProvider:
 
         assert [c.sha for c in commits] == ["old", "new"]
         assert gitlab_provider.get_latest_commit_url() == "https://gitlab.com/test/repo/-/commit/new"
-        gitlab_provider.mr.commits.assert_called_once_with(per_page=100)
+        gitlab_provider.mr.commits.assert_called_once_with(get_all=True, per_page=100)
 
     @pytest.mark.parametrize("first_result,expected", [
         (StopIteration(), ""),
@@ -2920,7 +2920,7 @@ class TestGitLabIncrementalReview:
         client.http_get.assert_called_once_with(
             "/projects/test%2Frepo/repository/compare", query_data={"from": "c0", "to": "head"}
         )
-        gitlab_provider.mr.commits.assert_called_once_with(per_page=100)
+        gitlab_provider.mr.commits.assert_called_once_with(get_all=True, per_page=100)
 
     def test_get_incremental_commits_reads_all_pages_before_selecting_anchor(self, gitlab_provider, mock_project):
         client = Gitlab("https://gitlab.example.com", private_token="test-token")
@@ -2998,7 +2998,7 @@ class TestGitLabIncrementalReview:
         gitlab_provider.get_incremental_commits(IncrementalPR(True))
 
         assert gitlab_provider.get_latest_commit_url() == "https://gitlab.com/test/repo/-/commit/new"
-        gitlab_provider.mr.commits.assert_called_once_with(per_page=100)
+        gitlab_provider.mr.commits.assert_called_once_with(get_all=True, per_page=100)
 
     def test_get_incremental_commits_no_anchor_commit_falls_back(self, gitlab_provider, mock_project):
         # All commits are after the previous review -> no last_seen_commit -> can't anchor.

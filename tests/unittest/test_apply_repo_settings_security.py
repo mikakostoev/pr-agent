@@ -305,7 +305,9 @@ def test_repo_settings_cannot_set_plain_diff_host_keys(monkeypatch, settings_sna
     assert settings.get("plain_diff.title") == "Repo title"
 
 
-def test_repo_settings_can_override_ai_timeout(monkeypatch, settings_snapshot):
+def test_repo_settings_cannot_override_ai_timeout(monkeypatch, settings_snapshot):
+    # ai_timeout bounds worker occupancy across retries/fallbacks, so like
+    # http_request_timeout it stays host-controlled (see config_security.py).
     provider = FakeGitProvider(repo_settings_bytes=b"[config]\nai_timeout = 600\n")
     captured = _install_provider(monkeypatch, provider)
     settings = get_settings()
@@ -315,7 +317,7 @@ def test_repo_settings_can_override_ai_timeout(monkeypatch, settings_snapshot):
     apply_repo_settings("https://example.com/owner/repo/pull/1")
 
     assert captured["errors"] is None
-    assert settings.get("config.ai_timeout") == 600
+    assert settings.get("config.ai_timeout") == 120
 
 
 def test_repo_settings_cannot_set_structural_reach_input_file(monkeypatch, settings_snapshot):

@@ -3,6 +3,7 @@ import sys
 from types import SimpleNamespace
 
 import pytest
+from fastapi import HTTPException
 
 from pr_agent.servers import github_app, github_common
 
@@ -22,6 +23,14 @@ from pr_agent.config_loader import get_settings
 
 assert get_settings().get('GITHUB.DEPLOYMENT_TYPE') != 'app'
 """
+
+
+def test_verify_signature_rejects_non_ascii_header_with_403_not_500():
+    from pr_agent.servers.utils import verify_signature
+
+    with pytest.raises(HTTPException) as caught:
+        verify_signature(b"{}", "secret", "sha256=\xe9\xe9")
+    assert caught.value.status_code == 403
 
 
 def test_github_app_reexports_the_shared_helpers():

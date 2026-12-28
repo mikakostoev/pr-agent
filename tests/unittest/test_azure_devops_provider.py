@@ -2713,7 +2713,10 @@ class TestAzureDevopsFailuresAreReported:
             ]))
         )
 
-        assert captured["ok"] is False
+        # Partial success reports success (as the Bitbucket Server/CodeCommit siblings do):
+        # the second comment landed, and reporting failure would make the caller republish
+        # the whole batch and duplicate it.
+        assert captured["ok"] is True
         assert "at unknown file" in logs
         assert "file lookup failed" in logs
         provider.publish_comment.assert_called_once_with("second", thread_context={"filePath": "second.py"})

@@ -2151,7 +2151,7 @@ class TestBitbucketServerProvider:
             (11, 2, "first review", "pr-agent"),
             (12, 5, "second review", "review-bot"),
         ]
-        provider.bitbucket_client.get_pull_requests_activities.assert_called_once_with("AAA", "my-repo", 1, limit=100)
+        provider.bitbucket_client.get_pull_requests_activities.assert_called_once_with("AAA", "my-repo", 1)
 
     @pytest.mark.parametrize("activity_ids", [(100, 200), (200, 100)])
     def test_get_issue_comments_uses_oldest_first_contract(self, activity_ids):

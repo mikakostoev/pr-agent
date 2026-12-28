@@ -29,6 +29,10 @@ REPO_OVERRIDABLE_KEYS_BY_HOST_SECTION = {
     "prompt_fragments": frozenset(),
     "bedrock": frozenset(),
     "custom_labels": frozenset(),
+    # artifacts selects a host file to inline into prompts; only the deployment may choose it.
+    "artifacts": frozenset(),
+    # otel configures process-wide telemetry export; only the deployment may choose it.
+    "otel": frozenset(),
 }
 
 _CONNECTION_KEY_SUFFIXES = ("url", "base_url", "endpoint", "org", "key", "token", "secret")
@@ -74,7 +78,12 @@ REPO_HOST_ONLY_KEYS_BY_SECTION = {
     # extra_headers is attached to every model request, so on a shared gateway that routes or
     # authenticates by header the reviewed repository must not choose the headers the operator sends.
     # suppress_debug_info sets a LiteLLM process global, so one repository must not change it for the others.
-    "litellm": frozenset({"extra_headers", "suppress_debug_info"}),
+    "litellm": frozenset({
+        "extra_headers", "suppress_debug_info", "success_callback", "failure_callback",
+        "service_callback", "enable_callbacks", "disable_aiohttp", "turn_off_message_logging",
+    }),
+    "lancedb": frozenset({"uri"}),
+    "mosaico": frozenset({"bearer_tokens"}),
     "moonshot": frozenset({"api_base"}),
     "ollama": frozenset({"api_base"}),
     "openai": frozenset({"api_base", "api_type", "api_version"}),
@@ -135,6 +144,7 @@ REPO_HOST_ONLY_KEYS_BY_SECTION = {
     # custom_comment_footer is operator text published under the bot's comments, so a
     # repository or comment must not be able to rewrite or remove it.
     "config": frozenset({
+        "ai_timeout",
         "bot_display_name",
         "custom_comment_footer",
         "extra_config_url",
@@ -182,7 +192,13 @@ def should_skip_config_key(section: str, key: str, skip_keys=()) -> bool:
         return True
     if key_name in {canonical_setting_name(skip_key) for skip_key in skip_keys}:
         return True
-    return any(part in key_name for part in ("key", "secret", "token", "private"))
+    if any(part in key_name for part in ("key", "secret", "token", "private")):
+        return True
+    # Segment match for credential-style names the substrings above miss ("password",
+    # "bearer_tokens" is already caught by "token"); segment matching avoids false
+    # positives on unrelated keys such as "author".
+    segments = {segment for segment in key_name.replace("__", "_").split("_") if segment}
+    return bool(segments & {"password", "passwd", "credential", "credentials", "bearer", "cert", "certificate"})
 
 
 # Keys that repositories may still configure from their own default-branch settings but that
@@ -225,7 +241,10 @@ CLI_HOST_ONLY_KEYS_BY_SECTION = {
     "github_action_config": frozenset({"fail_on_command_errors", "push_trigger_ignored_commit_message_contains"}),
     "github_app": frozenset({"push_trigger_ignored_commit_message_contains"}),
     "ignore": frozenset({"regex"}),
-    "litellm": frozenset({"add_session_id_to_requests", "turn_off_message_logging"}),
+    "litellm": frozenset({
+        "add_session_id_to_requests", "turn_off_message_logging", "success_callback",
+        "failure_callback", "service_callback", "enable_callbacks", "disable_aiohttp",
+    }),
     "openrouter": frozenset({"reasoning_effort", "reasoning_max_tokens"}),
     # Host-only in repository settings too (see REPO_HOST_ONLY_KEYS_BY_SECTION); the CLI sets them directly.
     "plain_diff": frozenset({"content", "json_output_path", "output_path"}),

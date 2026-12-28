@@ -1048,10 +1048,20 @@ def extract_ticket_links_from_pr_description(pr_description, repo_path, base_url
         custom_regex = get_settings().get("config.description_issue_regex", "") if use_description_regex else ""
         if custom_regex:
             try:
-                custom_pattern = re.compile(custom_regex)
-                if custom_pattern.groups != 1:
+                compiled = compile_user_regex(custom_regex)
+                if compiled.groups != 1:
                     raise ValueError("expected exactly one capturing group for the issue number")
-                custom_matches = list(custom_pattern.finditer(pr_description))
+                # Timed like branch_issue_regex: an operator pattern must not backtrack
+                # unboundedly over an attacker-controlled description. A timeout counts
+                # as no custom matches and falls back to the default pattern below.
+                timed_matches = UserRegexBudget().run(
+                    compiled, "finditer", pr_description, "config.description_issue_regex"
+                )
+                if timed_matches is None:
+                    custom_pattern = None
+                else:
+                    custom_pattern = compiled
+                    custom_matches = timed_matches
             except (re.error, TypeError, ValueError, OverflowError, RecursionError) as e:
                 get_logger().warning(f"Invalid description_issue_regex: {e}; using default pattern.")
                 custom_pattern = None

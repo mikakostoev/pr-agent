@@ -3,7 +3,7 @@
 
 def approval_allowed(*, review_completed, verdict, model_merge_recommendation, model_risk_level, is_incremental,
                      unreviewed_file_count, failed_chunk_count, partial_review_error,
-                     state_blocked) -> tuple[bool, str]:
+                     state_blocked, review_degraded=False) -> tuple[bool, str]:
     """Return whether the run may approve, and the first reason it may not.
 
     Every input must pass. Anything missing or unexpected refuses, so the caller can dismiss
@@ -21,4 +21,6 @@ def approval_allowed(*, review_completed, verdict, model_merge_recommendation, m
         return False, "part of the diff was not reviewed"
     if state_blocked:
         return False, "review finding state could not be updated"
+    if review_degraded:
+        return False, "part of the diff could not be fully reviewed"
     return True, "all approval conditions passed"

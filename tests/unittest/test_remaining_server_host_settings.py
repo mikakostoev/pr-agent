@@ -48,7 +48,8 @@ async def test_server_preload_keeps_host_logging_opt_out_before_repo_override(tm
     with request_cycle_context({"settings": settings}):
         assert await preload_host_settings_for_new_automatic_event() is True
         provider_utils.apply_repo_settings(PR_URL)
-        assert get_settings().get("LITELLM.TURN_OFF_MESSAGE_LOGGING") is False
+        # Host-only in repo settings: the repo's false is filtered, host true stays.
+        assert get_settings().get("LITELLM.TURN_OFF_MESSAGE_LOGGING") is True
         assert context.get("_pr_agent_host_message_logging_disabled") is True
 
 

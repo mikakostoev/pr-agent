@@ -175,7 +175,7 @@ def push_only_ignored_commit_messages(
             and marker.strip()
             and len(marker.strip()) <= _MAX_IGNORED_COMMIT_MESSAGE_MARKER_CHARS
         )
-    ]
+    ][:50]  # bound the per-push scan; more markers than this is a misconfiguration
     if not markers:
         return False
     messages = _payload_commit_messages(payload)
@@ -183,7 +183,8 @@ def push_only_ignored_commit_messages(
         messages = _provider_pushed_commit_messages(git_provider, before_sha, after_sha)
     if not messages:
         return False
-    return all(any(marker in message.lower() for marker in markers) for message in messages)
+    lowered = [message.lower() for message in messages]
+    return all(any(marker in message for marker in markers) for message in lowered)
 
 
 def _reformat_quote_ask_command(comment_body: str) -> str | None:

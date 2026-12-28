@@ -19,7 +19,7 @@ def handler_and_completion(request, monkeypatch):
         monkeypatch.setenv("OPENAI_API_KEY", "test-key")
         monkeypatch.setattr(openai_handler, "get_settings", lambda: settings)
         client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=completion)))
-        monkeypatch.setattr(openai_handler, "AsyncOpenAI", lambda: client)
+        monkeypatch.setattr(openai_handler, "AsyncOpenAI", lambda **_kwargs: client)
         return openai_handler.OpenAIHandler(), completion, openai_handler.OPENAI_RETRIES
 
     class FakeRunnable:

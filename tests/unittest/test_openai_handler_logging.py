@@ -37,7 +37,7 @@ def handler_logs(monkeypatch):
         client = SimpleNamespace(
             chat=SimpleNamespace(completions=SimpleNamespace(create=AsyncMock(return_value=response)))
         )
-        monkeypatch.setattr(openai_handler, "AsyncOpenAI", lambda: client)
+        monkeypatch.setattr(openai_handler, "AsyncOpenAI", lambda **_kwargs: client)
         return openai_handler.OpenAIHandler()
 
     records = []

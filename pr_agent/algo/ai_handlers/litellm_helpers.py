@@ -127,6 +127,40 @@ async def _close_stream(response):
                 _warn_stream_cleanup("Unable to restore stream correlation context")
 
 
+def _configured_ai_timeout(default: float = 120.0) -> float:
+    """config.ai_timeout as a finite positive float, clamped to a 600s ceiling.
+
+    The raw setting reaches LiteLLM/httpx on the request path, so a string, negative or
+    huge env value must degrade to the default instead of disabling the timeout or
+    wedging the command. Mirrors _configured_client_retries in the LiteLLM handler.
+    """
+    value = get_settings().get("config.ai_timeout", default)
+    try:
+        parsed = 0.0 if isinstance(value, bool) else float(value)
+    except (TypeError, ValueError, OverflowError):
+        parsed = 0.0
+    if not isfinite(parsed) or parsed <= 0:
+        get_logger().warning(f"Ignoring invalid config.ai_timeout: {value!r}; using {default:g}")
+        return default
+    return min(parsed, 600.0)
+
+
+def _stream_content_text(content) -> str:
+    """Normalize one streamed delta's content to text (str, or joined content parts)."""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts = []
+        for part in content:
+            text = getattr(part, "text", None)
+            if not isinstance(text, str) and isinstance(part, dict):
+                text = part.get("text") or part.get("content")
+            if isinstance(text, str):
+                parts.append(text)
+        return "".join(parts)
+    return ""
+
+
 async def _handle_streaming_response(response, model=None, stream_cleanup=None):
     """
     Handle streaming response from acompletion and collect the full response.
@@ -142,20 +176,38 @@ async def _handle_streaming_response(response, model=None, stream_cleanup=None):
     finalized_usage = None
 
     try:
-        async for chunk in response:
+        # Bound the whole stream by ai_timeout: the LiteLLM timeout kwarg only bounds
+        # obtaining the initial response, so a slow-drip provider could otherwise hold
+        # the command (and any credential lock) indefinitely while accumulating text.
+        deadline = asyncio.get_running_loop().time() + _configured_ai_timeout()
+        iterator = aiter(response)
+        while True:
+            remaining = deadline - asyncio.get_running_loop().time()
+            if remaining <= 0:
+                raise openai.APIError(
+                    "Streaming response timed out",
+                    request=httpx.Request("POST", model or ""), body=None)
+            try:
+                chunk = await asyncio.wait_for(anext(iterator), timeout=remaining)
+            except StopAsyncIteration:
+                break
+            except TimeoutError:
+                raise openai.APIError(
+                    "Streaming response timed out",
+                    request=httpx.Request("POST", model or ""), body=None) from None
             usage = _stream_usage(chunk)
             if usage is not None:
                 finalized_usage = usage
             if chunk.choices and len(chunk.choices) > 0:
                 choice = chunk.choices[0]
                 delta = choice.delta
-                content = getattr(delta, 'content', None)
+                content = _stream_content_text(getattr(delta, 'content', None))
                 if content:
                     full_response += content
                 if choice.finish_reason:
                     finish_reason = choice.finish_reason
     except Exception as e:
-        get_logger().error(f"Error handling streaming response: {e}")
+        get_logger().error(f"Error handling streaming response: {type(e).__name__}: {e}")
         raise
     finally:
         if stream_cleanup is None:

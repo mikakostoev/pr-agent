@@ -75,6 +75,7 @@ from .git_provider import (
     get_config_branch,
     redact_credentials,
 )
+from .request_timeout import get_http_request_timeout
 
 # Blob reads per GraphQL request when `_get_diff_files` warms the revision-content cache.
 _GRAPHQL_BLOB_BATCH = 25
@@ -668,6 +669,8 @@ class GithubProvider(GitProvider):
             tries = 5
         if tries == 0:
             return None
+        # Negative tries deliberately mean "retry until success" (stop_never below);
+        # the per-sleep delay is still capped so backoff cannot sleep for days.
 
         delay = 2
 
@@ -678,7 +681,7 @@ class GithubProvider(GitProvider):
             nonlocal delay
             time.sleep(seconds)
             # Preserve cumulative jitter, drawn after each sleep even if the next attempt succeeds.
-            delay = delay * 2 + random.uniform(1, 3)
+            delay = min(delay * 2 + random.uniform(1, 3), 60)
 
         for attempt in Retrying(
             retry=retry_if_exception_type(RateLimitExceeded),
@@ -2484,6 +2487,7 @@ class GithubProvider(GitProvider):
                 auth=self.auth,
                 base_url=self.base_url,
                 per_page=100,
+                timeout=int(get_http_request_timeout()),
                 seconds_between_requests=seconds_between_requests,
                 seconds_between_writes=seconds_between_writes,
                 retry=retry,

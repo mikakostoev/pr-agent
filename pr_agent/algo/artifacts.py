@@ -200,6 +200,9 @@ def load_artifact_context() -> ArtifactPromptContext | None:
         max_size = 50000
     if max_size <= 0:
         max_size = 50000
+    # Host configuration can lower this, but no configuration may raise the read window
+    # past a bounded size: the content is inlined into a model prompt.
+    max_size = min(max_size, 1_000_000)
     default_target_commands = _artifact_target_commands(
         artifacts_settings.get("target_commands"), frozenset(SUPPORTED_ARTIFACT_COMMANDS)
     )

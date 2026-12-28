@@ -50,7 +50,8 @@ async def test_bitbucket_cloud_rejects_invalid_jwt_before_parsing():
     tasks = BackgroundTasks()
     result = await bitbucket_app.handle_github_webhooks(tasks, _CloudRequest())
 
-    assert result == "OK"
+    # Authentication failures answer 401 (not a same-200 "OK" that hides the rejection).
+    assert result.status_code == 401
     assert parsed == []
     assert not tasks.tasks
 

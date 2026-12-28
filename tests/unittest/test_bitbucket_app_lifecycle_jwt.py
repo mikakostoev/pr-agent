@@ -287,7 +287,7 @@ async def test_webhook_rejects_mismatched_qsh(monkeypatch):
     background_tasks = BackgroundTasks()
 
     result = await _route_endpoint("/webhook", "POST")(background_tasks, request)
-    assert result == "OK"
+    assert result.status_code == 401
 
     # Reject a mismatched qsh before the body is parsed or a task is queued.
     assert request.json_calls == 0
@@ -333,7 +333,7 @@ async def test_webhook_rejects_invalid_jwt_before_parsing_body(monkeypatch, case
     background_tasks = BackgroundTasks()
 
     result = await _route_endpoint("/webhook", "POST")(background_tasks, request)
-    assert result == "OK"
+    assert result.status_code == 401
 
     # Reject an unverifiable JWT before the body is parsed or a task is queued.
     assert request.json_calls == 0
@@ -377,7 +377,7 @@ async def test_webhook_rejects_malformed_stored_secret_before_parsing_body(monke
     background_tasks = BackgroundTasks()
 
     result = await _route_endpoint("/webhook", "POST")(background_tasks, request)
-    assert result == "OK"
+    assert result.status_code == 401
 
     # Reject a stored secret that cannot verify a token before the body is parsed.
     assert request.json_calls == 0
@@ -406,7 +406,7 @@ async def test_webhook_rejects_deeply_nested_claims_before_parsing_body():
     background_tasks = BackgroundTasks()
 
     result = await _route_endpoint("/webhook", "POST")(background_tasks, request)
-    assert result == "OK"
+    assert result.status_code == 401
 
     # Reject claims that cannot be decoded before the body is parsed.
     assert request.json_calls == 0
@@ -449,7 +449,7 @@ async def test_webhook_rejects_non_ascii_qsh_before_parsing_body(monkeypatch):
     background_tasks = BackgroundTasks()
 
     result = await _route_endpoint("/webhook", "POST")(background_tasks, request)
-    assert result == "OK"
+    assert result.status_code == 401
 
     # Reject a non-ASCII qsh before the body is parsed.
     assert request.json_calls == 0

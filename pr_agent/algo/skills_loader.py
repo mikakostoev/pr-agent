@@ -44,7 +44,7 @@ import yaml
 from starlette_context import context
 from starlette_context.errors import ContextDoesNotExistError
 
-from pr_agent.algo.setting_utils import normalize_setting_list
+from pr_agent.algo.setting_utils import _as_bool_setting, normalize_setting_list
 from pr_agent.algo.token_budget import clip_tokens
 from pr_agent.algo.token_handler import TokenEncoder
 from pr_agent.config_loader import get_settings
@@ -346,7 +346,7 @@ def get_skills_context() -> str:
     disabled, no paths are configured, or no skills are found.
     """
     settings = get_settings()
-    enabled = bool(settings.skills.enabled)
+    enabled = _as_bool_setting(settings.skills.enabled)
     configured_paths = settings.skills.paths
     paths = _normalize_skill_paths(configured_paths)
     if isinstance(configured_paths, str):

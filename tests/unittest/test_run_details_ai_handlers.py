@@ -48,7 +48,7 @@ async def test_openai_handler_records_successful_call_with_usage(monkeypatch):
             )
 
     class _FakeClient:
-        def __init__(self):
+        def __init__(self, **_kwargs):
             self.chat = SimpleNamespace(completions=_FakeCompletions())
 
     monkeypatch.setattr(openai_handler, "AsyncOpenAI", _FakeClient)

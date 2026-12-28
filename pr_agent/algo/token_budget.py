@@ -47,11 +47,21 @@ def _non_negative_int(value) -> int | None:
 
 def _as_int(value, default: int = 0) -> int:
     """Coerce a settings value to int, tolerating the quoted numbers TOML allows."""
+    if isinstance(value, bool):
+        get_logger().warning(f"Expected a number in configuration, got {value!r}; using {default}")
+        return default
     try:
         return int(value)
     except (TypeError, ValueError):
-        get_logger().warning(f"Expected a number in configuration, got {value!r}; using {default}")
-        return default
+        pass
+    try:
+        parsed = float(value)
+    except (TypeError, ValueError, OverflowError):
+        parsed = None
+    if parsed is not None and parsed.is_integer():
+        return int(parsed)
+    get_logger().warning(f"Expected a number in configuration, got {value!r}; using {default}")
+    return default
 
 
 def _endpoint_hostname(api_base: str | None) -> str | None:

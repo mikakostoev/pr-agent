@@ -112,7 +112,7 @@ async def handle_webhook(background_tasks: BackgroundTasks, request: Request):
         raise HTTPException(status_code=403, detail="Webhook authentication is not configured.")
 
     body_bytes = await request.body()
-    if body_bytes.decode('utf-8') == '{"test": true}':
+    if body_bytes == b'{"test": true}':
         return JSONResponse(
             status_code=status.HTTP_200_OK, content=jsonable_encoder({"message": "connection test successful"})
         )

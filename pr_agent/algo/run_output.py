@@ -339,7 +339,7 @@ def show_run_details(gfm_supported: bool) -> str:
     lines.append(f"- {t('run_details.time_cost')}: {details.duration_seconds:.1f}s")
     if details.num_ai_calls:
         lines.append(f"- {t('run_details.ai_calls')}: {details.num_ai_calls}")
-    if get_settings().get("config.output_run_cost", False) and details.num_ai_calls:
+    if _as_bool_setting(get_settings().get("config.output_run_cost", False)) and details.num_ai_calls:
         if details.cost_status == "unavailable":
             # Report pricing as unavailable without asserting a cause: usage may be
             # missing (streaming without a final usage chunk) or uncollected by the handler.
@@ -390,7 +390,7 @@ def append_run_details(body: str, git_provider, include_footer: bool = True) -> 
     False (for a caller that appends it itself).
     """
     body += show_fallback_note()
-    if get_settings().get("config.output_run_details", False):
+    if _as_bool_setting(get_settings().get("config.output_run_details", False)):
         is_supported = getattr(git_provider, "is_supported", None)
         gfm_supported = bool(callable(is_supported) and is_supported("gfm_markdown"))
         body += show_run_details(gfm_supported)
